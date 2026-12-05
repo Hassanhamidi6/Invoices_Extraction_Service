@@ -133,58 +133,58 @@ def us_invoice(**overrides) -> InvoiceLayout:
     return layout
 
 
-def german_invoice() -> InvoiceLayout:
-    """German invoice: Rechnung, dd.mm.yyyy, 1.234,56 €, MwSt 19 %, stacked header."""
+def eu_supplier_invoice() -> InvoiceLayout:
+    """English invoice from an EU supplier: dd.mm.yyyy, 1.234,56 €, VAT 19 %, stacked header."""
     layout = InvoiceLayout()
     layout.add(
         Text(50, 60, "Müller & Söhne GmbH", 16),
         Text(50, 78, "Hauptstraße 12, 80331 München"),
-        Text(50, 91, "USt-IdNr.: DE123456789"),
+        Text(50, 91, "VAT No.: DE123456789"),
         Text(50, 104, "Tel.: +49 89 1234567"),
-        Text(50, 150, "Rechnungsempfänger:", 10),
+        Text(50, 150, "Bill To:", 10),
         Text(50, 164, "Schmidt Bau AG"),
         Text(50, 177, "Industrieweg 7"),
         Text(50, 190, "10115 Berlin"),
-        Text(380, 150, "Rechnung", 20),
-        Text(380, 175, "Rechnungsnummer: RE-2024-1187"),
-        Text(380, 189, "Rechnungsdatum: 15.03.2024"),
-        Text(380, 203, "Fällig am: 14.04.2024"),
+        Text(380, 150, "Invoice", 20),
+        Text(380, 175, "Invoice Number: RE-2024-1187"),
+        Text(380, 189, "Invoice Date: 15.03.2024"),
+        Text(380, 203, "Due Date: 14.04.2024"),
     )
-    items, y = _table([("Montagearbeiten", "8", "85,00 €", "680,00 €"),
-                       ("Material Befestigungssatz", "12", "45,50 €", "546,00 €"),
-                       ("Anfahrtspauschale", "1", "35,00 €", "35,00 €")],
-                      250, [50, 330, 440, 545], ["Bezeichnung", "Menge", "Einzelpreis", "Gesamt"])
+    items, y = _table([("Installation work", "8", "85,00 €", "680,00 €"),
+                       ("Mounting material kit", "12", "45,50 €", "546,00 €"),
+                       ("Call-out charge", "1", "35,00 €", "35,00 €")],
+                      250, [50, 330, 440, 545], ["Description", "Qty", "Unit Price", "Amount"])
     layout.add(*items)
     y += 20
-    for label, value in [("Nettobetrag", "1.261,00 €"), ("MwSt 19 %", "239,59 €"),
-                         ("Gesamtbetrag", "1.500,59 €")]:
+    for label, value in [("Net Amount", "1.261,00 €"), ("VAT 19 %", "239,59 €"),
+                         ("Total Amount", "1.500,59 €")]:
         layout.add(Text(380, y, label), Text(545, y, value, right=True))
         y += 16
     return layout
 
 
-def french_invoice() -> InvoiceLayout:
-    """French invoice: Facture N°, Total HT/TVA/TTC, space thousands separator."""
+def space_thousands_invoice() -> InvoiceLayout:
+    """English invoice with space thousands separators, decimal commas and month names."""
     layout = InvoiceLayout()
     layout.add(
         Text(50, 60, "Atelier Lumière SARL", 16),
         Text(50, 78, "8 rue des Lilas, 69002 Lyon"),
-        Text(50, 91, "N° TVA : FR12345678901"),
-        Text(380, 60, "FACTURE", 20),
-        Text(380, 90, "Facture N° : F-2024-0315"),
-        Text(380, 104, "Date de facture : 5 mars 2024"),
-        Text(380, 118, "Date d'échéance : 4 avril 2024"),
-        Text(50, 150, "Client :"),
+        Text(50, 91, "VAT No: FR12345678901"),
+        Text(380, 60, "INVOICE", 20),
+        Text(380, 90, "Invoice No: F-2024-0315"),
+        Text(380, 104, "Invoice Date: 5 March 2024"),
+        Text(380, 118, "Due Date: 4 April 2024"),
+        Text(50, 150, "Customer:"),
         Text(50, 164, "Boulangerie Dupont"),
         Text(50, 177, "12 place Bellecour, 69002 Lyon"),
     )
-    items, y = _table([("Conception graphique", "3", "400,00", "1 200,00"),
-                       ("Impression affiches A2", "50", "12,40", "620,00")],
-                      220, [50, 330, 440, 545], ["Désignation", "Qté", "Prix unitaire", "Montant HT"])
+    items, y = _table([("Graphic design", "3", "400,00", "1 200,00"),
+                       ("A2 poster printing", "50", "12,40", "620,00")],
+                      220, [50, 330, 440, 545], ["Description", "Qty", "Unit Price", "Amount"])
     layout.add(*items)
     y += 20
-    for label, value in [("Total HT", "1 820,00 €"), ("TVA 20 %", "364,00 €"),
-                         ("Total TTC", "2 184,00 €")]:
+    for label, value in [("Subtotal", "1 820,00 €"), ("VAT 20 %", "364,00 €"),
+                         ("Total", "2 184,00 €")]:
         layout.add(Text(380, y, label), Text(545, y, value, right=True))
         y += 16
     return layout

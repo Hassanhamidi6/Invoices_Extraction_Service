@@ -1,4 +1,4 @@
-"""Deterministic multilingual date parsing (EN/DE/FR/ES/IT/NL/PT).
+"""Deterministic English date parsing.
 
 Numeric dates whose day/month order cannot be determined (``03/04/2024``) are
 resolved with a document-level order hint and flagged ``ambiguous`` otherwise.
@@ -10,18 +10,9 @@ from datetime import date
 
 MONTHS: dict[str, int] = {}
 _MONTH_NAMES = {
-    1: "january jan januar jänner jaenner janvier janv enero ene gennaio gen januari janeiro",
-    2: "february feb febr februar février fevrier févr fevr febrero febbraio februari fevereiro fev",
-    3: "march mar märz maerz mars marzo maart mrt março marco",
-    4: "april apr avril avr abril abr aprile",
-    5: "may mai mayo maggio mag mei maio",
-    6: "june jun juni juin junio giugno giu junho",
-    7: "july jul juli juillet juil julio luglio lug julho",
-    8: "august aug août aout agosto ago augustus",
-    9: "september sep sept septembre septiembre setiembre settembre set setembro",
-    10: "october oct oktober okt octobre octubre ottobre ott outubro out",
-    11: "november nov novembre noviembre novembro",
-    12: "december dec dezember dez décembre decembre déc diciembre dic dicembre dezembro",
+    1: "january jan", 2: "february feb febr", 3: "march mar", 4: "april apr",
+    5: "may", 6: "june jun", 7: "july jul", 8: "august aug",
+    9: "september sep sept", 10: "october oct", 11: "november nov", 12: "december dec",
 }
 for _num, _names in _MONTH_NAMES.items():
     for _name in _names.split():
@@ -33,8 +24,8 @@ _NOT_LETTER = r"(?![^\W\d_])"
 _YMD = re.compile(r"(?<![\d.,/-])(?P<y>\d{4})(?P<s>[-/.])(?P<m>\d{1,2})(?P=s)(?P<d>\d{1,2})(?![\d])")
 _XYZ = re.compile(r"(?<![\d.,/-])(?P<a>\d{1,2})(?P<s>[-/.])(?P<b>\d{1,2})(?P=s)(?P<y>\d{4}|\d{2})(?![\d]|[.,]\d)")
 _TEXT_DMY = re.compile(
-    rf"(?<!\w)(?P<d>\d{{1,2}})(?:st|nd|rd|th|er|º|°)?\.?\s*(?:de\s+)?[-/ ]?\s*"
-    rf"(?P<mon>{_MONTH_ALT}){_NOT_LETTER}\.?\s*(?:de\s+)?[-/ ,]?\s*(?P<y>\d{{4}}|\d{{2}})(?!\d)",
+    rf"(?<!\w)(?P<d>\d{{1,2}})(?:st|nd|rd|th)?\.?\s*[-/ ]?\s*"
+    rf"(?P<mon>{_MONTH_ALT}){_NOT_LETTER}\.?\s*[-/ ,]?\s*(?P<y>\d{{4}}|\d{{2}})(?!\d)",
     re.IGNORECASE)
 _TEXT_MDY = re.compile(
     rf"(?<!\w)(?P<mon>{_MONTH_ALT}){_NOT_LETTER}\.?\s+(?P<d>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y>\d{{4}})(?!\d)",

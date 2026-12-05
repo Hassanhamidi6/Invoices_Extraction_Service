@@ -9,12 +9,14 @@ from app.extraction.normalization.amounts import (parse_amount, parse_percentage
                                                   parse_quantity)
 from app.extraction.normalization.currency import normalize_currency
 from app.extraction.normalization.dates import parse_date
-from app.extraction.normalization.text import (clean_text, normalize_email,
+from app.extraction.normalization.text import (clean_text, normalize_account_number,
+                                               normalize_email, normalize_iban,
                                                normalize_identifier, normalize_phone,
-                                               normalize_tax_id)
+                                               normalize_swift, normalize_tax_id)
 from app.schemas.invoice import FormatHints
 
 AMBIGUOUS_FACTOR = 0.7
+IBAN_CHECKSUM_FAILED_FACTOR = 0.4
 
 
 @dataclass
@@ -95,9 +97,20 @@ def normalize(kind: FieldKind, raw: str, hints: FormatHints,
         code, conf = normalize_currency(raw)
         return (NormalizedValue(code, conf) if code
                 else NormalizedValue(None, 0.0, ["UNKNOWN_CURRENCY"]))
+    if kind == FieldKind.IBAN:
+        parsed = normalize_iban(raw)
+        if not parsed:
+            return NormalizedValue(None, 0.0, ["INVALID_IBAN"])
+        iban, checksum_ok = parsed
+        # A failed checksum usually means one misread character: keep the value so a
+        # reviewer can see it, but with confidence low enough to force review.
+        return (NormalizedValue(iban, 1.0) if checksum_ok
+                else NormalizedValue(iban, IBAN_CHECKSUM_FAILED_FACTOR, ["IBAN_CHECKSUM_FAILED"]))
     normalizer = {
         FieldKind.IDENTIFIER: normalize_identifier,
         FieldKind.TAX_ID: normalize_tax_id,
+        FieldKind.SWIFT: normalize_swift,
+        FieldKind.ACCOUNT_NUMBER: normalize_account_number,
         FieldKind.EMAIL: normalize_email,
         FieldKind.PHONE: normalize_phone,
     }.get(kind)

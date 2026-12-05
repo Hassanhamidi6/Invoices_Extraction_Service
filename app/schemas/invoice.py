@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.document import BoundingBox, DocumentRepresentation
 
-INVOICE_SCHEMA_VERSION = "1.0.0"
+INVOICE_SCHEMA_VERSION = "1.1.0"  # 1.1.0: added invoice.bank_details
 
 T = TypeVar("T")
 
@@ -73,6 +73,18 @@ class Party(BaseModel):
     phone: TextField = Field(default_factory=TextField)
 
 
+class BankDetails(BaseModel):
+    """Payee bank account printed on the invoice (for paying it)."""
+    bank_name: TextField = Field(default_factory=TextField)
+    account_name: TextField = Field(default_factory=TextField,
+                                    description="Account holder / beneficiary name.")
+    account_number: TextField = Field(default_factory=TextField)
+    iban: TextField = Field(default_factory=TextField,
+                            description="Compact uppercase IBAN; checksum verified.")
+    swift_code: TextField = Field(default_factory=TextField, description="SWIFT/BIC code.")
+    branch: TextField = Field(default_factory=TextField)
+
+
 class LineItem(BaseModel):
     line_number: int = Field(ge=1)
     description: TextField = Field(default_factory=TextField)
@@ -106,6 +118,7 @@ class InvoiceData(BaseModel):
     total_amount: DecimalField = Field(default_factory=DecimalField)
     amount_paid: DecimalField = Field(default_factory=DecimalField)
     amount_due: DecimalField = Field(default_factory=DecimalField)
+    bank_details: BankDetails = Field(default_factory=BankDetails)
 
 
 class ValidationIssue(BaseModel):

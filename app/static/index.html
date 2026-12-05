@@ -124,6 +124,9 @@ function toClean(d) {
     })),
     totals: pick(["subtotal", "discount_total", "tax_total", "tax_rate", "shipping_total",
                   "total_amount", "amount_paid", "amount_due"]),
+    bank_details: Object.fromEntries(
+      ["bank_name", "account_name", "account_number", "iban", "swift_code", "branch"]
+        .map((k) => [k, val(k, (inv.bank_details || {})[k])])),
     validation: { passed: !!d.validation?.passed, issues: (d.validation?.issues || []).map(msg) },
   };
 }

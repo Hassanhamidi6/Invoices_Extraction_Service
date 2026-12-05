@@ -52,8 +52,8 @@ def test_us_invoice_full_extraction(extract):
 
 
 @needs_unicode
-def test_german_invoice(extract):
-    r = extract(factory.german_invoice())
+def test_eu_supplier_invoice_decimal_comma(extract):
+    r = extract(factory.eu_supplier_invoice())
     inv = r.invoice
     assert r.status == "completed"
     assert inv.invoice_number.value == "RE-2024-1187"
@@ -67,13 +67,13 @@ def test_german_invoice(extract):
     assert inv.vendor.tax_id.value == "DE123456789"
     assert inv.vendor.phone.value == "+49891234567"
     assert inv.customer.name.value == "Schmidt Bau AG"
-    assert _items(r)[1] == ("Material Befestigungssatz", Decimal("12"), Decimal("45.50"), Decimal("546.00"))
+    assert _items(r)[1] == ("Mounting material kit", Decimal("12"), Decimal("45.50"), Decimal("546.00"))
     assert r.provenance.format_hints.decimal_separator == ","
 
 
 @needs_unicode
-def test_french_invoice_space_thousands_and_month_names(extract):
-    r = extract(factory.french_invoice())
+def test_space_thousands_and_month_names(extract):
+    r = extract(factory.space_thousands_invoice())
     inv = r.invoice
     assert r.status == "completed"
     assert inv.invoice_number.value == "F-2024-0315"
@@ -83,7 +83,7 @@ def test_french_invoice_space_thousands_and_month_names(extract):
         Decimal("1820.00"), Decimal("364.00"), Decimal("2184.00"))
     assert inv.vendor.tax_id.value == "FR12345678901"
     assert inv.customer.name.value == "Boulangerie Dupont"
-    assert _items(r)[0] == ("Conception graphique", Decimal("3"), Decimal("400.00"), Decimal("1200.00"))
+    assert _items(r)[0] == ("Graphic design", Decimal("3"), Decimal("400.00"), Decimal("1200.00"))
 
 
 @needs_unicode

@@ -33,7 +33,7 @@ def test_extract_persist_and_retrieve(client, us_pdf_bytes, settings):
     response = _upload(client, us_pdf_bytes)
     assert response.status_code == 200
     body = response.json()
-    assert body["schema_version"] == "1.0.0" and body["status"] == "completed"
+    assert body["schema_version"] == "1.1.0" and body["status"] == "completed"
     assert body["filename"] == "invoice.pdf" and body["document_id"].startswith("doc_")
     assert body["invoice"]["total_amount"]["value"] == "1321.00"
     assert body["document"] is None
@@ -63,7 +63,7 @@ def test_get_unknown_and_malformed_ids(client):
 
 def test_schema_endpoint(client):
     body = client.get("/api/v1/invoices/schema").json()
-    assert body["schema_version"] == "1.0.0"
+    assert body["schema_version"] == "1.1.0"
     assert "InvoiceData" in body["json_schema"]["$defs"]
 
 

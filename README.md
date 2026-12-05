@@ -55,11 +55,11 @@ curl.exe -X POST "http://127.0.0.1:8000/api/v1/invoices/extract" `
 Endpoints are synchronous in this phase. Before SaaS production, move processing to isolated
 background workers and return HTTP 202 with a durable job ID.
 
-## Output contract (schema `1.0.0`)
+## Output contract (schema `1.1.0`)
 
 ```jsonc
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "document_id": "doc_…", "filename": "invoice.pdf",
   "status": "completed",                 // or "needs_review"
   "overall_confidence": 0.9,
@@ -82,7 +82,9 @@ background workers and return HTTP 202 with a durable job ID.
     "line_items": [{"line_number": 1, "description": …, "quantity": …, "unit_price": …,
                     "tax_rate": …, "amount": …, "confidence": 0.92, "evidence": […], "issues": []}],
     "subtotal": {"value": "1250.00", …}, "discount_total": …, "tax_total": …, "tax_rate": …,
-    "shipping_total": …, "total_amount": …, "amount_paid": …, "amount_due": …
+    "shipping_total": …, "total_amount": …, "amount_paid": …, "amount_due": …,
+    "bank_details": {"bank_name": …, "account_name": …, "account_number": …,
+                     "iban": {"value": "SA4580000158608010353639", …}, "swift_code": …, "branch": …}
   },
   "validation": {"passed": true, "issues": […], "checks": [{"code": "TOTAL_RECONCILIATION", "passed": true, …}]},
   "conflicts": [],
@@ -98,6 +100,11 @@ Conventions:
   `total_amount` when only "Amount Due" is printed and nothing was paid; it is marked
   `status: "derived"` with issue `DERIVED_FROM_AMOUNT_DUE`.
 - **Money is a decimal string** (`"1250.00"`) to avoid float rounding. Dates are ISO-8601.
+- **Bank details** (added in 1.1.0): IBANs are returned compact and uppercase and are checked
+  with the ISO 13616 mod-97 checksum. An IBAN without a label is still found when its checksum
+  is valid. `account_number`, `account_name` and `branch` are only taken near bank wording
+  ("Bank", "IBAN", "SWIFT", "Beneficiary" …), so a customer account number is not mistaken
+  for a bank account.
   Currency is ISO 4217. Percentages are numbers (`"19"` means 19 %).
 - `discount_total` is a positive magnitude that is subtracted from the subtotal.
 - Evidence keeps its native coordinate space: PDF points for native text, rendered pixels
@@ -125,8 +132,8 @@ API (app/api/v1/invoices.py)
 | `extraction/base.py` | `FieldExtractor` interface, `ExtractionTier`, candidate models, `ExtractionContext` (incl. page images for OCR/VLM tiers) |
 | `extraction/registry.py` | Name → factory registry; engines are chosen with `INVOICE_EXTRACTORS` |
 | `extraction/layout.py` | Words → lines → segments (columns); glyph cleanup; de-duplication of overprinted text and of OCR text on hybrid pages |
-| `extraction/rules/` | Tier 1: multilingual labels (EN/DE/FR/ES/IT/NL/PT), label→value search (same line or row below), party blocks, line-item tables, receipt fallback |
-| `extraction/normalization/` | Amounts (all common separator styles), dates (numeric + month names in 7 languages), currency, IDs, document-level format hints |
+| `extraction/rules/` | Tier 1: English labels, label→value search (same line or row below), party blocks, line-item tables, receipt fallback |
+| `extraction/normalization/` | Amounts (all common separator styles), dates (numeric + English month names), currency (codes, symbols, names in words), IDs, document-level format hints |
 | `extraction/consolidation.py` | Candidate scoring, agreement (capped noisy-OR), conflict detection |
 | `extraction/validation.py` | Pluggable rules: required fields, qty × price, line sum, subtotal − discount + tax + shipping = total, tax rate, amount due, dates, sign |
 | `extraction/confidence.py` | Cross-validation boosts and penalties, overall confidence |
@@ -158,6 +165,8 @@ labeled evaluation set before using thresholds for automation.
   missing or below `REVIEW_CONFIDENCE_THRESHOLD`.
 - A conflict is unresolved (the competing scores are within 85 %).
 - A validation check of severity `error` fails.
+- An IBAN fails its checksum (`INVALID_IBAN`); paying a misread IBAN would send money to the
+  wrong account.
 - No text was found.
 
 `provenance.escalation.recommended` signals that a higher tier, or a human, should look.
@@ -183,8 +192,9 @@ pytest -q
 119 tests, no network, no paid services, no Tesseract required:
 - **Synthetic invoices as real PDFs** (`tests/invoice_factory.py`):
   - US invoice with tax, discount and shipping
-  - German invoice (`1.234,56 €`, `dd.mm.yyyy`, MwSt)
-  - French invoice (`1 234,56`, month names, TVA/TTC)
+  - English invoice from an EU supplier (`1.234,56 €`, `dd.mm.yyyy`, VAT)
+  - English invoice with space thousands separators (`1 234,56`) and month names
+  - Bilingual English/Arabic GCC tax invoice (garbled Arabic font text, signature-line vendor)
   - Stacked header labels
   - Multi-page table
   - Header-less receipt
@@ -213,8 +223,10 @@ Without one, the three tests that need it are skipped.
 - **Ambiguous numeric dates** (`03/04/2024`) and amounts (`1,234`) are resolved from
   document-level evidence (other dates, separators, currency), or flagged as ambiguous with
   reduced confidence.
-- **Language coverage** is EN/DE/FR/ES/IT/NL/PT, Latin script only. Right-to-left and CJK
-  invoices need the OCR/VLM tiers.
+- **English only.** Labels, month names and currency words are English. Bilingual invoices
+  (e.g. English/Arabic) work through their English text; text from fonts without a proper
+  Unicode mapping is discarded as garbage. Number formats (`1,234.56`, `1.234,56`,
+  `1 234,56`, Indian grouping) are still supported.
 - **Scanned quality** depends on Tesseract in this phase. OCR confidence lowers field
   confidence, but misread characters are not corrected.
 - **Confidence is not calibrated** yet; see above.

@@ -8,8 +8,9 @@ from app.extraction.layout import TextLine
 from app.extraction.normalization.amounts import find_amounts, find_percentages
 from app.extraction.normalization.currency import detect_currencies
 from app.extraction.normalization.dates import find_dates
-from app.extraction.normalization.text import (EMAIL_RE, IDENTIFIER_RE, PHONE_RE,
-                                               TAX_ID_RE, normalize_tax_id)
+from app.extraction.normalization.text import (ACCOUNT_NUMBER_RE, EMAIL_RE, IBAN_RE,
+                                               IDENTIFIER_RE, PHONE_RE, SWIFT_RE, TAX_ID_RE,
+                                               normalize_tax_id)
 from app.extraction.rules.labels import EMAIL, IGNORE, LABEL_SPECS, PHONE, TAX_ID, LabelSpec
 from app.schemas.invoice import FormatHints
 
@@ -18,7 +19,9 @@ MIN_WEIGHT_FOR_BELOW = 0.65
 #: Generic labels ("terms", "total", "date") only count at the start of a segment,
 #: so they are not picked up from running prose ("... the terms of this agreement").
 WEAK_LABEL_WEIGHT = 0.7
-_LEADING_NOISE = re.compile(r"[\s:#.\-–—=]*(?:(?:no|nr|number|n[°º])\.?\s*[:#]?\s*)?", re.IGNORECASE)
+_SIGNATURE_PHRASE = re.compile(r"\s*for\s+\S", re.IGNORECASE)
+_LEADING_NOISE = re.compile(r"[\s:#.\-–—=]*(?:(?:no|nr|number|n[°º])(?![A-Za-z])\.?\s*[:#]?\s*)?",
+                            re.IGNORECASE)
 
 
 @dataclass
@@ -110,6 +113,13 @@ def find_value(kind: FieldKind, region: str, hints: FormatHints, *,
         m = EMAIL_RE.search(body)
         if m:
             found = FoundValue(m.group(0), m.start(), m.end(), {})
+    elif kind in (FieldKind.IBAN, FieldKind.SWIFT, FieldKind.ACCOUNT_NUMBER):
+        regex = {FieldKind.IBAN: IBAN_RE, FieldKind.SWIFT: SWIFT_RE,
+                 FieldKind.ACCOUNT_NUMBER: ACCOUNT_NUMBER_RE}[kind]
+        m = regex.search(body)
+        if m and m.start() <= 1 and (kind != FieldKind.ACCOUNT_NUMBER
+                                     or sum(c.isdigit() for c in m.group(0)) >= 5):
+            found = FoundValue(m.group(0), m.start(), m.end(), {})
     if found is None:
         return None
     if anchored and body[:found.start].strip(" :#.-–—=$€£"):
@@ -135,6 +145,9 @@ def _below_value(line: TextLine, match: LabelMatch, kind: FieldKind, hints: Form
             if seg.x0 < lx1 + h and seg.x1 > lx0 - h:
                 seg_text = other.text[seg.start:seg.end]
                 if starts_with_label(seg_text):
+                    return None
+                # "for ACME LLC" above "Authorised Signatory" is a signature line, not a value.
+                if kind == FieldKind.TEXT and _SIGNATURE_PHRASE.match(seg_text):
                     return None
                 found = find_value(kind, seg_text, hints, anchored=True)
                 if found:

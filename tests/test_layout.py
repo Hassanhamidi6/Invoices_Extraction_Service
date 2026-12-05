@@ -53,14 +53,17 @@ def test_specific_labels_beat_generic_ones():
     assert fields("Total incl. VAT 1.00") == ["total_amount"]
     assert fields("VAT No: DE123456789") == ["_tax_id"]
     assert fields("P.O. Box 12") == ["_ignore"]
-    assert fields("Rechnungsnummer: 7") == ["invoice_number"]
+    assert fields("Invoice No: 7") == ["invoice_number"]
+    assert fields("Printed Date : 05-12-2026") == ["_ignore"]
+    assert fields("Rechnungsnummer: 7") == []  # English only
     # Labels never span separate columns (three-space segment separator).
     assert fields("Date   Due Date") == ["invoice_date", "due_date"]
 
 
 def test_block_labels():
     assert block_label("Bill To:")[0] == "customer"
-    assert block_label("Rechnungsempfänger:")[0] == "customer"
+    assert block_label("Sold To:")[0] == "customer"
+    assert block_label("Supplier's Ref") is None
     assert block_label("From")[0] == "vendor"
     assert block_label("Customer No: 123") is None
     assert block_label("Ship To:")[0] == "other"

@@ -1,6 +1,6 @@
 """Vendor / customer block extraction.
 
-* Labeled blocks ("Bill To:", "From:", "Rechnungsempfänger", "Fournisseur" ...) are
+* Labeled blocks ("Bill To:", "From:", "Supplier:", "Customer:" ...) are
   followed down while lines stay left-aligned with the label and vertically close.
 * Without a vendor label, the most prominent (largest font) text in the top region
   of page 1 is used as a *low-confidence* vendor name, corroborated by legal-form
@@ -23,7 +23,7 @@ from app.extraction.rules.labels import (CUSTOMER_BLOCK_RE, EMAIL, LEGAL_SUFFIX_
 
 MAX_BLOCK_LINES = 7
 LABELED_BLOCK_CONFIDENCE = 0.85
-_CUSTOMER_HINT = re.compile(r"customer|client|buyer|your|kunde|ihre|cliente|acheteur|klant", re.IGNORECASE)
+_CUSTOMER_HINT = re.compile(r"customer|client|buyer|your", re.IGNORECASE)
 _URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 _KIND_TO_FIELD = {TAX_ID: "tax_id", PHONE: "phone", EMAIL: "email"}
 _ADDRESS_FIELD_RE = re.compile(r"(?:address|addr\.?|street|city|state|country|location|region|zip|"

@@ -14,6 +14,9 @@ class FieldKind(str, Enum):
     EMAIL = "email"
     PHONE = "phone"
     TAX_ID = "tax_id"
+    IBAN = "iban"
+    SWIFT = "swift"
+    ACCOUNT_NUMBER = "account_number"
 
 
 @dataclass(frozen=True)
@@ -47,7 +50,21 @@ for _party in ("vendor", "customer"):
         FieldSpec(f"{_party}.phone", FieldKind.PHONE),
     ]
 
+_SPECS += [
+    FieldSpec("bank_details.bank_name", FieldKind.TEXT),
+    FieldSpec("bank_details.account_name", FieldKind.TEXT),
+    FieldSpec("bank_details.account_number", FieldKind.ACCOUNT_NUMBER),
+    FieldSpec("bank_details.iban", FieldKind.IBAN),
+    FieldSpec("bank_details.swift_code", FieldKind.SWIFT),
+    FieldSpec("bank_details.branch", FieldKind.TEXT),
+]
+
 FIELD_SPECS: dict[str, FieldSpec] = {spec.path: spec for spec in _SPECS}
+
+# Labels such as "Account No" / "Branch" also appear outside payment sections
+# ("Customer Account No", a company branch); these fields need nearby bank context.
+BANK_CONTEXT_FIELDS = ("bank_details.account_name", "bank_details.account_number",
+                       "bank_details.branch")
 
 LINE_ITEM_CELLS: dict[str, FieldKind] = {
     "description": FieldKind.TEXT,

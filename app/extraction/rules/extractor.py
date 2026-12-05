@@ -6,6 +6,7 @@ from app.extraction.base import (ExtractionContext, ExtractionTier, ExtractorOut
 from app.extraction.layout import build_lines
 from app.extraction.normalization.amounts import parse_amount
 from app.extraction.normalization.currency import detect_currencies, detect_currency_words
+from app.extraction.rules.bank import filter_bank_candidates, unlabeled_iban_candidates
 from app.extraction.rules.labeled import extract_labeled_fields
 from app.extraction.rules.parties import find_blocks, party_candidates
 from app.extraction.rules.tables import extract_line_items
@@ -27,6 +28,8 @@ class RuleBasedExtractor(FieldExtractor):
         block_ids = {ln.id for b in blocks for ln in b.lines}
         fields, contacts = extract_labeled_fields(lines, hints, table_ids, block_ids)
         fields += party_candidates(lines, blocks, contacts)
+        fields = filter_bank_candidates(fields, lines)
+        fields += unlabeled_iban_candidates(lines, fields)
         fields += self._currency_candidates(fields, items, lines, hints)
         warnings = []
         if not items:

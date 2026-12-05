@@ -1,6 +1,6 @@
 """Rule-based line-item table extraction.
 
-1. Detect header rows from multilingual column vocabulary (e.g. Description/Qty/Price/Amount).
+1. Detect header rows from English column vocabulary (e.g. Description/Qty/Price/Amount).
 2. Derive column x-ranges from header word positions.
 3. Assign row words to columns; numeric rows start items, text-only rows directly
    below continue the previous description; summary labels or large gaps end a table.

@@ -54,7 +54,14 @@ def gcc_invoice(*, letterhead: bool = True) -> InvoiceLayout:
         Text(313, 568, "Discount", 9), Text(554, 568, "0.00", 9, right=True),
         Text(313, 584, "Value Added Tax", 9), Text(554, 584, "39885.00", 9, right=True),
         Text(313, 604, "Invoice Total", 9), Text(554, 604, "305785.00", 9, right=True),
-        Text(101, 705, "Customer's Seal and Signature", 10), Text(470, 705, "for CCTV GATE", 10),
+        # Bank block: labels with values to the right, an empty "Branch" and the
+        # signature line ("for CCTV GATE") directly below it.
+        Text(409, 624, "Bank Details", 9),
+        Text(313, 643, "Bank Name", 9), Text(385, 643, "Al-Rajhi Bank", 9),
+        Text(313, 659, "Account No", 9), Text(385, 659, "158608010353639", 9),
+        Text(313, 675, "IBAN", 9), Text(385, 675, "SA4580000158608010353639", 9),
+        Text(313, 691, "Branch", 9),
+        Text(101, 705, "Customer's Seal and Signature", 10), Text(314, 705, "for CCTV GATE", 10),
         Text(471, 735, "Authorised Signatory", 10),
         Text(39, 772, "Printed Date : 05-12-2026", 10), Text(300, 772, "Invoiced By : Ali Raza", 10),
     )
@@ -87,6 +94,17 @@ def test_gcc_invoice_serial_column_not_in_description(extract):
         ("Western Digital 16TB Ultrastar Hard Drive", Decimal("22"), Decimal("59400.00")),
         ("WD Hard disk 10TB", Decimal("118"), Decimal("206500.00")),
     ]
+
+
+def test_gcc_invoice_bank_details(extract):
+    bank = extract(gcc_invoice()).invoice.bank_details
+    assert bank.bank_name.value == "Al-Rajhi Bank"
+    assert bank.account_number.value == "158608010353639"
+    assert bank.iban.value == "SA4580000158608010353639"
+    assert bank.iban.confidence >= 0.9  # checksum verified
+    # "Branch" has no value; the signature line below it is not the branch.
+    assert bank.branch.value is None and bank.branch.status == "missing"
+    assert bank.swift_code.value is None and bank.account_name.value is None
 
 
 def test_vendor_from_signature_line_when_no_letterhead(extract):

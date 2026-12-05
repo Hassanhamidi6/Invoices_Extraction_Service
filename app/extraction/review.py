@@ -27,6 +27,12 @@ class ReviewPolicy:
                     code="LOW_CONFIDENCE", field=path,
                     message=f"'{path}' confidence {fld.confidence:.2f} is below "
                             f"{self.confidence_threshold:.2f}."))
+        iban = invoice.bank_details.iban
+        if iban.value is not None and "IBAN_CHECKSUM_FAILED" in iban.issues:
+            # Paying a misread IBAN sends money to the wrong account: always review.
+            reasons.append(ReviewReason(
+                code="INVALID_IBAN", field="bank_details.iban",
+                message=f"IBAN '{iban.value}' fails its checksum; it was probably misread."))
         for conflict in conflicts:
             if not conflict.resolved:
                 reasons.append(ReviewReason(code="FIELD_CONFLICT", field=conflict.field,
