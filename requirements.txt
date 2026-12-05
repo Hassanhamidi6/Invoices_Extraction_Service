@@ -4,7 +4,14 @@ pymupdf==2.0.0
 pydantic>=2.8,<3
 pydantic-settings>=2.4,<3
 python-multipart>=0.0.9
-opencv-python-headless>=4.10,<5
+# OCR for scanned pages and phone photos. PaddleOCR is preferred when installed.
+# paddlepaddle 3.3.x has a CPU (oneDNN) bug on Windows; 3.2.2 is known to work.
+paddlepaddle==3.2.2
+paddleocr==3.8.0
+# PaddleOCR needs opencv-contrib; it must not be installed alongside
+# opencv-python / opencv-python-headless (they overwrite each other's cv2).
+opencv-contrib-python==4.10.0.84
+# Tesseract fallback (also needs the Tesseract program itself).
 pytesseract>=0.3.13,<1
 numpy>=1.26,<3
 pytest>=8,<9

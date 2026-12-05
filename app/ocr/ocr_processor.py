@@ -16,7 +16,23 @@ def words_to_text(words):
         lines.append(" ".join(w["text"] for w in ordered))
     return "\n".join(lines)
 
-def process_ocr(image_path: Path, *, language="eng"):
+def _summary(words, method):
+    scores = [w["confidence"] for w in words]
+    return {
+        "text": words_to_text(words), "words": words,
+        "word_count": len(words),
+        "average_ocr_confidence": round(sum(scores) / len(scores), 4) if scores else None,
+        "ocr_method": method if words else f"{method}_no_text",
+        "engine": words[0]["extraction_method"] if words else None,
+    }
+
+
+def process_ocr(image_path: Path, *, language="eng", engine="tesseract", paddle_config=None):
+    if engine == "paddleocr":
+        # Deep-learning OCR works best on the original image (no binarization).
+        from app.ocr.paddle_engine import PaddleConfig, extract_paddle_words
+        words = extract_paddle_words(image_path, paddle_config or PaddleConfig())
+        return _summary(words, "paddleocr")
     processed = preprocess_image(image_path)
     temp_path = image_path.with_name(image_path.stem + "_preprocessed.png")
     if not cv2.imwrite(str(temp_path), processed):
@@ -29,10 +45,4 @@ def process_ocr(image_path: Path, *, language="eng"):
             method = "tesseract_original_fallback"
     finally:
         temp_path.unlink(missing_ok=True)
-    scores = [w["confidence"] for w in words]
-    return {
-        "text": words_to_text(words), "words": words,
-        "word_count": len(words),
-        "average_ocr_confidence": round(sum(scores) / len(scores), 4) if scores else None,
-        "ocr_method": method if words else "tesseract_no_text"
-    }
+    return _summary(words, method) if words else _summary(words, "tesseract")

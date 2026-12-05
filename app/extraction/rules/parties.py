@@ -81,17 +81,19 @@ def block_label(text: str):
 
 
 def _collect_block(party: str, line: TextLine, seg_index: int, label_end: int,
-                   ordered: list[TextLine], excluded: set[int], label: str | None) -> Block:
+                   ordered: list[TextLine], excluded: set[int], label: str | None,
+                   last_seg_index: int | None = None) -> Block:
     seg = line.segments[seg_index]
+    last = line.segments[seg_index if last_seg_index is None else last_seg_index]
     block = Block(party, line.page, line.source, label)
-    first_words = [w for w, (s, e) in zip(line.words, line.spans) if s >= label_end and e <= seg.end]
+    first_words = [w for w, (s, e) in zip(line.words, line.spans) if s >= label_end and e <= last.end]
     if first_words:
         block.rows.append(first_words)
     block.lines.append(line)
-    anchor_x, anchor_x1, h = seg.x0, seg.x1, line.height
+    anchor_x, anchor_x1, h = seg.x0, last.x1, line.height
     # An unlabeled letterhead is often right-aligned or centred rather than left-aligned.
     flexible = label is None
-    anchor_c = (seg.x0 + seg.x1) / 2
+    anchor_c = (anchor_x + anchor_x1) / 2
     prev_y1 = line.y1
     for other in ordered:
         if other.y0 <= line.y0 + 0.5 * h:
@@ -100,6 +102,8 @@ def _collect_block(party: str, line: TextLine, seg_index: int, label_end: int,
             break
         aligned = [s for s in other.segments
                    if abs(s.x0 - anchor_x) <= 1.5 * h
+                   # value indented beneath its label ("Sold To :" / "   JERSEY PLAZA LLC")
+                   or (not flexible and anchor_x <= s.x0 <= anchor_x1)
                    or (flexible and (abs(s.x1 - anchor_x1) <= 1.5 * h
                                      or abs((s.x0 + s.x1) / 2 - anchor_c) <= 1.5 * h))]
         if not aligned:
@@ -127,29 +131,45 @@ def _vendor_from_header(lines: list[TextLine], blocks: list[Block], excluded: se
         return None
     median_h = heights[len(heights) // 2]
     best = None
+
+    def name_like(line: TextLine, seg) -> bool:
+        text = line.text[seg.start:seg.end]
+        return not (sum(c.isalpha() for c in text) < 2 or "\ufffd" in text
+                    or TITLE_RE.fullmatch(text.strip())
+                    or starts_with_label(text) or block_label(text) or _is_contact_text(text)
+                    or find_dates(text) or find_amounts(text) or PHONE_RE.search(text))
+
+    def size_of(seg) -> float:
+        return sorted(w.height for w in seg.words)[len(seg.words) // 2]
+
     for line in page_lines:
         if line.id in excluded or line.y0 > 0.35 * line.page_height:
             continue
         if any(b.contains(line) for b in blocks):
             continue
         for seg in line.segments:
-            text = line.text[seg.start:seg.end]
-            if (sum(c.isalpha() for c in text) < 2 or "\ufffd" in text
-                    or TITLE_RE.fullmatch(text.strip())
-                    or starts_with_label(text) or block_label(text) or _is_contact_text(text)
-                    or find_dates(text) or find_amounts(text) or PHONE_RE.search(text)):
+            if not name_like(line, seg):
                 continue
-            size = sorted(w.height for w in seg.words)[len(seg.words) // 2]
-            key = (round(size, 1), -line.y0)
+            key = (round(size_of(seg), 1), -line.y0)
             if best is None or key > best[0]:
                 best = (key, line, seg)
     if best is None:
         return None
     (size, _), line, seg = best
-    block = _collect_block("vendor", line, line.segments.index(seg), seg.start, page_lines,
-                           excluded, label=None)
+    first = last = line.segments.index(seg)
+    # Logo-sized words are often widely spaced ("Mega      Sales"): join neighbouring
+    # segments of the same size into one name.
+    while last + 1 < len(line.segments):
+        nxt = line.segments[last + 1]
+        if (name_like(line, nxt) and 0.75 <= size_of(nxt) / size <= 1.33
+                and nxt.x0 - line.segments[last].x1 <= 1.5 * size):
+            last += 1
+        else:
+            break
+    block = _collect_block("vendor", line, first, seg.start, page_lines,
+                           excluded, label=None, last_seg_index=last)
     block.confidence = 0.65 if size >= 1.2 * median_h else 0.45
-    if LEGAL_SUFFIX_RE.search(line.text[seg.start:seg.end]):
+    if LEGAL_SUFFIX_RE.search(line.text[seg.start:line.segments[last].end]):
         block.confidence += 0.15
     return block
 

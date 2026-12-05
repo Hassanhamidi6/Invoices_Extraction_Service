@@ -13,7 +13,8 @@ from decimal import Decimal
 
 from app.extraction.base import CellCandidate, LineItemCandidate
 from app.extraction.fields import AMOUNT_FIELDS
-from app.extraction.layout import LayoutWord, TextLine, evidence_from_words, primary_source
+from app.extraction.layout import (LayoutWord, TextLine, build_line, evidence_from_words,
+                                   primary_source)
 from app.extraction.normalization.amounts import parse_amount, parse_percentage, parse_quantity
 from app.extraction.normalization.currency import normalize_currency
 from app.extraction.rules.labeled import match_labels
@@ -34,16 +35,48 @@ class Column:
     x1: float
 
 
-def _header_columns(line: TextLine) -> list[Column] | None:
+def _header_matches(text: str) -> list[tuple[str, int, int]]:
     raw = []
     for order, (kind, pattern) in enumerate(COLUMN_PATTERNS):
-        for m in pattern.finditer(line.text):
+        for m in pattern.finditer(text):
             raw.append((m.end() - m.start(), -order, kind, m.start(), m.end()))
     raw.sort(reverse=True)
     chosen: list[tuple[str, int, int]] = []
     for _, _, kind, start, end in raw:
         if all(end <= s or start >= e for _, s, e in chosen):
             chosen.append((kind, start, end))
+    return chosen
+
+
+def _header_coverage(text: str) -> float:
+    """Share of non-space characters covered by column-header vocabulary."""
+    chars = len(text.replace(" ", ""))
+    return sum(e - s for _, s, e in _header_matches(text)) / chars if chars else 0.0
+
+
+def _merge_split_header(line: TextLine, page_lines: list[TextLine]) -> tuple[TextLine, set[int]]:
+    """Join a header row printed or photographed across adjacent lines
+    ("Qty  Unit  Description" / "Amount" / "Unit Price" a few pixels lower).
+    Only lines made entirely of column vocabulary are merged."""
+    if _header_coverage(line.text) < 0.6:
+        return line, set()
+    parts = [line]
+    bottom = line.y1
+    for other in sorted(page_lines, key=lambda ln: ln.y0):
+        if other.id == line.id or other.y0 < line.y0 or other.y0 > bottom + 0.6 * line.height:
+            continue
+        if _header_coverage(other.text) >= 0.9 and not any(
+                min(w.x1, o.x1) > max(w.x0, o.x0) for p in parts for w in p.words for o in other.words):
+            parts.append(other)
+            bottom = max(bottom, other.y1)
+    if len(parts) == 1:
+        return line, set()
+    words = sorted((w for p in parts for w in p.words), key=lambda w: w.x0)
+    return build_line(line.id, words, line.page_height), {p.id for p in parts[1:]}
+
+
+def _header_columns(line: TextLine) -> list[Column] | None:
+    chosen = _header_matches(line.text)
     covered = sum(e - s for _, s, e in chosen)
     if not chosen or covered < 0.6 * len(line.text.replace(" ", "")):
         return None
@@ -68,12 +101,18 @@ def _header_columns(line: TextLine) -> list[Column] | None:
 def _assign(words: list[LayoutWord], columns: list[Column], height: float) -> dict[str, list[LayoutWord]]:
     cells: dict[str, list[LayoutWord]] = {}
     desc = next((c for c in columns if c.kind == "description"), None)
-    first_numeric = min((c.x0 for c in columns if c.kind in NUMERIC_COLUMNS), default=None)
+    # Right boundary of the description: the first numeric column after it (a "Qty"
+    # column printed left of the description does not bound it).
+    first_numeric = min((c.x0 for c in columns if c.kind in NUMERIC_COLUMNS
+                         and (desc is None or c.x0 >= desc.x1)), default=None)
+    if first_numeric is None:
+        first_numeric = min((c.x0 for c in columns if c.kind in NUMERIC_COLUMNS), default=None)
     # Description headers are often centred over a wide column, so description text can
     # start far left of the header word. Everything between the columns left of the
     # description (e.g. "SR", "Item #") and the first numeric column is description.
     desc_left = max((c.x1 for c in columns if desc and c is not desc and c.x1 <= desc.x0),
                     default=None)
+    under_header: set[int] = set()
     for word in words:
         overlaps = [(min(word.x1, c.x1) - max(word.x0, c.x0), c) for c in columns]
         best_overlap, best = max(overlaps, key=lambda o: o[0])
@@ -86,6 +125,17 @@ def _assign(words: list[LayoutWord], columns: list[Column], height: float) -> di
         else:
             target = min(columns, key=lambda c: max(c.x0 - word.x1, word.x0 - c.x1, 0)).kind
         cells.setdefault(target, []).append(word)
+        if best_overlap > 0:
+            under_header.add(id(word))
+    # A numeric cell with a value under its header ignores words that only reached it by
+    # proximity, e.g. an unlabeled row-number column left of "Qty" (1, 2, 3 …).
+    for kind in NUMERIC_COLUMNS:
+        words_in = cells.get(kind, [])
+        if any(id(w) in under_header for w in words_in):
+            stray = [w for w in words_in if id(w) not in under_header]
+            if stray:
+                cells[kind] = [w for w in words_in if id(w) in under_header]
+                cells.setdefault("skip", []).extend(stray)
     if not desc:
         # No description header: unassigned words left of the first numeric column describe the item.
         leftover = [w for w in words if first_numeric is not None and w.x1 <= first_numeric - 0.3 * height]
@@ -268,17 +318,31 @@ def extract_line_items(lines: list[TextLine], hints: FormatHints):
     for page in pages:
         source = primary_source(lines, page)
         primary_lines.extend(ln for ln in lines if ln.page == page and ln.source == source)
-    header_cols = {ln.id: cols for ln in primary_lines if (cols := _header_columns(ln))}
+    header_cols: dict[int, list[Column]] = {}
+    header_lines: dict[int, TextLine] = {}
+    header_parts: dict[int, set[int]] = {}
+    for page in pages:
+        page_lines = [ln for ln in primary_lines if ln.page == page]
+        merged_away: set[int] = set()
+        for ln in sorted(page_lines, key=lambda ln: ln.y0):
+            if ln.id in merged_away:
+                continue
+            header, parts = _merge_split_header(ln, page_lines)
+            if cols := _header_columns(header):
+                header_cols[ln.id], header_lines[ln.id], header_parts[ln.id] = cols, header, parts
+                merged_away |= parts
     items: list[LineItemCandidate] = []
     used: set[int] = set()
     for page in pages:
         page_lines = sorted((ln for ln in primary_lines if ln.page == page), key=lambda ln: ln.y0)
         for line in page_lines:
             if line.id in header_cols:
-                found, rows_used = _rows_from_header(line, header_cols[line.id], page_lines,
-                                                     set(header_cols) - {line.id}, hints)
+                parts = header_parts[line.id]
+                body = [ln for ln in page_lines if ln.id not in parts]
+                found, rows_used = _rows_from_header(header_lines[line.id], header_cols[line.id],
+                                                     body, set(header_cols) - {line.id}, hints)
                 items.extend(found)
-                used |= rows_used
+                used |= rows_used | parts
     method = "table_header"
     if not header_cols:
         items, used = _fallback_rows(primary_lines, hints)

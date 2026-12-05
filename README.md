@@ -4,23 +4,28 @@ Self-hosted service that turns PDF invoices into a standardized, validated JSON 
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1–2 | PDF validation, page classification, native text, rendering, OpenCV + Tesseract OCR | done |
+| 1–2 | PDF validation, page classification, native text, rendering, OCR (PaddleOCR or Tesseract) | done |
 | **3** | **Invoice schema, tiered extractor interface, rule-based extractor, normalization, validation, confidence, provenance, conflicts, review flags** | **done** |
-| 4 | OCR engine upgrade (PaddleOCR), layout/table model — tier 2 | planned |
+| 4 | Layout/table model — tier 2 (the PaddleOCR engine upgrade is done) | planned |
 | 5 | Self-hosted vision-language model (GPU) — tier 3 | planned |
 
-No LLM and no remote or paid AI/document API is used. Tesseract is traditional OCR with local
-model files. Phase 3 adds **no new third-party dependencies**: all normalization (dates,
+No LLM and no remote or paid AI/document API is used. OCR runs locally: PaddleOCR (small
+deep-learning text detection/recognition models, CPU) or Tesseract. All normalization (dates,
 numbers, currencies) is deterministic, in-house code.
 
 ## Windows setup
 
 1. Install Python 3.11 or 3.12 (64-bit).
-2. Install Tesseract OCR for Windows and its English language data (needed only for scanned
-   pages; digital PDFs and the test suite work without it).
-3. Verify `tesseract --version` and `tesseract --list-langs`.
-4. If Tesseract is not on PATH, set `TESSERACT_CMD` in `.env` to the full path, e.g.
-   `C:\Program Files\Tesseract-OCR\tesseract.exe`.
+2. `pip install -r requirements.txt` installs **PaddleOCR**, the default OCR engine for
+   scanned pages and phone photos. Its two models (~20 MB) download once on the first OCR
+   request into `%USERPROFILE%\.paddlex\official_models`; after that it works offline.
+   Expect roughly 15–30 s per scanned page on a 6-core CPU. Digital PDFs need no OCR.
+   - `paddlepaddle` is pinned to 3.2.2: 3.3.x fails on Windows CPUs (oneDNN error).
+   - Use only `opencv-contrib-python`; installing `opencv-python(-headless)` next to it
+     breaks `cv2`.
+3. Optional fallback: Tesseract OCR for Windows with English data. It is found on PATH or in
+   the default install folders (`C:\Program Files\Tesseract-OCR`, …); set `TESSERACT_CMD`
+   otherwise. With `OCR_ENGINE=auto`, Tesseract is used only when PaddleOCR is not installed.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -45,7 +50,7 @@ API docs: http://127.0.0.1:8000/docs · Health: http://127.0.0.1:8000/health
 | GET | `/api/v1/invoices/{document_id}` | Retrieve a stored extraction result (400 for malformed ids, 404 if unknown). |
 | GET | `/api/v1/invoices/schema` | JSON Schema of the versioned result contract. |
 | POST | `/api/v1/documents/process` | Phase 1/2 raw text/word extraction (unchanged). |
-| GET | `/health` | Liveness and Tesseract availability (unchanged). |
+| GET | `/health` | Liveness, active OCR engine, PaddleOCR / Tesseract availability. |
 
 ```powershell
 curl.exe -X POST "http://127.0.0.1:8000/api/v1/invoices/extract" `
@@ -181,6 +186,12 @@ labeled evaluation set before using thresholds for automation.
 | `ESCALATION_ENABLED` | `true` | Run higher tiers only while review is needed |
 | `PERSIST_INVOICE_RESULTS` | `true` | Store results in `storage/results/{document_id}.json` |
 
+| `OCR_ENGINE` | `auto` | `auto` (PaddleOCR if installed, else Tesseract), `paddleocr` or `tesseract` |
+| `PADDLE_DET_MODEL` / `PADDLE_REC_MODEL` | `PP-OCRv5_mobile_det` / `en_PP-OCRv5_mobile_rec` | PaddleOCR models |
+| `PADDLE_MAX_SIDE` | `1280` | Longest image side for text detection (higher = slower, finer) |
+| `PADDLE_CPU_THREADS` | `0` | CPU threads (0 = all cores, max 8) |
+| `PADDLE_DOC_UNWARPING` | `false` | Flatten curved pages first (scanned pages only); can tilt table rows, so off by default |
+
 The Phase 1/2 settings (`MAX_FILE_SIZE_MB`, `PDF_RENDER_DPI`, `OCR_LANGUAGES`, …) are unchanged.
 
 ## Tests
@@ -189,7 +200,7 @@ The Phase 1/2 settings (`MAX_FILE_SIZE_MB`, `PDF_RENDER_DPI`, `OCR_LANGUAGES`, �
 pytest -q
 ```
 
-119 tests, no network, no paid services, no Tesseract required:
+144 tests, no network, no paid services, no OCR engine required:
 - **Synthetic invoices as real PDFs** (`tests/invoice_factory.py`):
   - US invoice with tax, discount and shipping
   - English invoice from an EU supplier (`1.234,56 €`, `dd.mm.yyyy`, VAT)
@@ -202,6 +213,9 @@ pytest -q
     "Totals" rows, "Total Weight", header-row labels
 - **Simulated scanned and hybrid documents** (OCR words in pixel coordinates with
   confidences) to test the OCR path, OCR-confidence propagation and duplicate suppression.
+- **Phone-photo layouts** (`tests/test_photo_ocr.py`): faked PaddleOCR results (word merging,
+  slanted line polygons), a curved table whose price column drifts half a row, split header
+  rows, unlabeled row-number columns, US date/currency hints.
 - Unit tests for normalization, consolidation and conflicts, validation, review, tier
   escalation (with a fake VLM extractor), failure isolation, the registry, the repositories
   (including path-traversal rejection) and the API (including Phase 1/2 compatibility).
@@ -227,8 +241,12 @@ Without one, the three tests that need it are skipped.
   (e.g. English/Arabic) work through their English text; text from fonts without a proper
   Unicode mapping is discarded as garbage. Number formats (`1,234.56`, `1.234,56`,
   `1 234,56`, Indian grouping) are still supported.
-- **Scanned quality** depends on Tesseract in this phase. OCR confidence lowers field
-  confidence, but misread characters are not corrected.
+- **Phone photos of paper invoices** are supported with PaddleOCR: word positions follow
+  slanted text lines, and table rows are re-aligned to the description column when a curled
+  page makes prices drift up to half a row. Very blurred, dark or strongly folded photos still
+  produce misreads; flatbed scans remain more reliable. Tesseract handles photos poorly.
+- **OCR misreads are not corrected** (e.g. `INVOISE`). OCR confidence lowers field
+  confidence, and arithmetic checks (qty × price, line sum vs. total) catch many errors.
 - **Confidence is not calibrated** yet; see above.
 - **Results are stored as JSON files** with atomic writes. There is no retention policy,
   multi-instance locking or database yet.

@@ -1,9 +1,37 @@
+import os
+import shutil
+from pathlib import Path
+
 import pytesseract
 from pytesseract import Output
 
-def configure_tesseract(command=None):
+# Default install locations of the Windows installers (UB Mannheim builds), which do not
+# add Tesseract to PATH by default.
+_WINDOWS_CANDIDATES = [
+    Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tesseract-OCR" / "tesseract.exe",
+    Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Tesseract-OCR" / "tesseract.exe",
+    Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Tesseract-OCR" / "tesseract.exe",
+]
+
+
+def find_tesseract(command=None):
+    """Resolve the Tesseract binary: explicit setting, then PATH, then default install dirs."""
     if command:
-        pytesseract.pytesseract.tesseract_cmd = command
+        return command
+    on_path = shutil.which("tesseract")
+    if on_path:
+        return on_path
+    if os.name == "nt":
+        for candidate in _WINDOWS_CANDIDATES:
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
+def configure_tesseract(command=None):
+    resolved = find_tesseract(command)
+    if resolved:
+        pytesseract.pytesseract.tesseract_cmd = resolved
 
 def is_tesseract_available(command=None):
     configure_tesseract(command)

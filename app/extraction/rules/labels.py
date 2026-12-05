@@ -144,6 +144,7 @@ _add(_specs(IGNORE, None, [
     (r"continued(?:\s*on)?(?:\s*page)?", 0),
     (r"terms\s*of\s*(?:delivery|sale|trade|shipment)|delivery\s*terms|incoterms?", 0),
     (r"p\.?\s*o\.?\s*box|period|tax\s*invoice|qty|quantity|unit\s*price|rate", 0),
+    (r"sales\s*rep(?:resentative)?\.?|salesrep\.?|sales\s*person|salesman|ship\s*via", 0),
 ]))
 
 # --- Block labels (parties) ---------------------------------------------------------

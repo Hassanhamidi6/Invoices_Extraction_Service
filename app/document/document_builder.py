@@ -14,7 +14,7 @@ def build_document_representation(*, document_id, filename, page_classifications
         if native_text or native["native_words"]:
             methods.append("native_pdf")
         if ocr.get("words"):
-            methods.append("tesseract")
+            methods.append(ocr.get("engine") or ocr["words"][0].get("extraction_method", "tesseract"))
         rendered = rendered_pages.get(number)
         pages.append({
             "page_number": number,

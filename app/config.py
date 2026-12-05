@@ -1,6 +1,7 @@
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,6 +17,15 @@ class Settings(BaseSettings):
     ocr_languages: str = "eng"
     tesseract_cmd: str | None = None
     ocr_enabled: bool = True
+    # OCR engine: "auto" = PaddleOCR when installed, else Tesseract.
+    ocr_engine: Literal["auto", "paddleocr", "tesseract"] = "auto"
+    paddle_det_model: str = "PP-OCRv5_mobile_det"
+    paddle_rec_model: str = "en_PP-OCRv5_mobile_rec"
+    paddle_doc_unwarping: bool = Field(
+        default=False, description="Flatten curved pages (scanned pages only). Off by default: "
+                                   "on photos it can tilt table rows and break row grouping.")
+    paddle_max_side: int = Field(default=1280, ge=640, le=4096)
+    paddle_cpu_threads: int = Field(default=0, ge=0, description="0 = all cores (max 8).")
     # Phase 3: invoice field extraction
     invoice_extractors: str = Field(
         default="rule_based", description="Comma-separated registered extractor names.")

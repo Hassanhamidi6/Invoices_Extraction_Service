@@ -1,4 +1,5 @@
 """Infer document-level number/date conventions from unambiguous evidence."""
+import re
 from collections.abc import Iterable
 
 from app.extraction.normalization.amounts import AMOUNT_RE
@@ -7,6 +8,10 @@ from app.extraction.normalization.dates import numeric_date_order_votes
 from app.schemas.invoice import FormatHints
 
 _MDY_CURRENCIES = {"USD"}
+_US_STATES = ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO "
+              "MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY").split()
+#: "Clifton, NJ 07011" / "Austin TX 78701-1234": a US postal address implies month-first dates.
+US_ADDRESS_RE = re.compile(r"\b(?:%s),?\s+\d{5}(?:-\d{4})?\b" % "|".join(_US_STATES))
 
 
 def infer_format_hints(texts: Iterable[str]) -> FormatHints:
@@ -38,6 +43,8 @@ def infer_format_hints(texts: Iterable[str]) -> FormatHints:
             order, confidence = "MDY", 0.6
         elif codes:
             order, confidence = "DMY", 0.55
+        elif US_ADDRESS_RE.search(text):
+            order, confidence = "MDY", 0.6
     return FormatHints(decimal_separator=decimal, date_order=order,
                        date_order_confidence=confidence,
                        evidence={"decimal_votes": decimal_votes, "date_votes": date_votes})

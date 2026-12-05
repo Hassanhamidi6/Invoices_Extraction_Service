@@ -13,7 +13,7 @@ class WordEvidence(BaseModel):
     text: str
     bbox: BoundingBox
     confidence: float | None = Field(default=None, ge=0, le=1)
-    extraction_method: Literal["native_pdf", "tesseract"]
+    extraction_method: Literal["native_pdf", "tesseract", "paddleocr"]
     coordinate_space: Literal["pdf_points", "rendered_pixels"]
     block_number: int | None = None
     paragraph_number: int | None = None

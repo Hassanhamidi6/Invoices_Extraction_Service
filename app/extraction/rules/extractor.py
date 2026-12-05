@@ -6,6 +6,7 @@ from app.extraction.base import (ExtractionContext, ExtractionTier, ExtractorOut
 from app.extraction.layout import build_lines
 from app.extraction.normalization.amounts import parse_amount
 from app.extraction.normalization.currency import detect_currencies, detect_currency_words
+from app.extraction.normalization.hints import US_ADDRESS_RE
 from app.extraction.rules.bank import filter_bank_candidates, unlabeled_iban_candidates
 from app.extraction.rules.labeled import extract_labeled_fields
 from app.extraction.rules.parties import find_blocks, party_candidates
@@ -85,4 +86,13 @@ class RuleBasedExtractor(FieldExtractor):
                     if ev:
                         out.append(FieldCandidate(field="currency", raw_value=mention.code,
                                                   confidence=0.5, evidence=[ev]))
-        return out[:1]
+        if out:
+            return out[:1]
+        # Last resort: no currency printed at all, but a US postal address ("NJ 07003").
+        for line in lines:
+            m = US_ADDRESS_RE.search(line.text)
+            ev = line.evidence(m.start(), m.end(), label="US address") if m else None
+            if ev:
+                return [FieldCandidate(field="currency", raw_value="USD", confidence=0.6,
+                                       evidence=[ev], notes=["inferred from a US address"])]
+        return []
