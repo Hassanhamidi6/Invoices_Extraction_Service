@@ -1,0 +1,253 @@
+"""Vendor / customer block extraction.
+
+* Labeled blocks ("Bill To:", "From:", "Rechnungsempfänger", "Fournisseur" ...) are
+  followed down while lines stay left-aligned with the label and vertically close.
+* Without a vendor label, the most prominent (largest font) text in the top region
+  of page 1 is used as a *low-confidence* vendor name, corroborated by legal-form
+  suffixes (GmbH, Ltd, Inc ...) and matching e-mail domains.
+* Tax IDs, phones and e-mails are attached to the block that contains them;
+  unattached ones default to the vendor with reduced confidence.
+"""
+import re
+from dataclasses import dataclass, field
+
+from app.extraction.base import FieldCandidate
+from app.extraction.layout import LayoutWord, TextLine, evidence_from_words, primary_source
+from app.extraction.normalization.amounts import find_amounts
+from app.extraction.normalization.dates import find_dates
+from app.extraction.normalization.text import EMAIL_RE, PHONE_RE
+from app.extraction.rules.labeled import ContactMention, match_labels, starts_with_label
+from app.extraction.rules.labels import (CUSTOMER_BLOCK_RE, EMAIL, LEGAL_SUFFIX_RE,
+                                         OTHER_BLOCK_RE, PHONE, TAX_ID, TITLE_RE,
+                                         VENDOR_BLOCK_RE)
+
+MAX_BLOCK_LINES = 7
+LABELED_BLOCK_CONFIDENCE = 0.85
+_CUSTOMER_HINT = re.compile(r"customer|client|buyer|your|kunde|ihre|cliente|acheteur|klant", re.IGNORECASE)
+_URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_KIND_TO_FIELD = {TAX_ID: "tax_id", PHONE: "phone", EMAIL: "email"}
+
+
+@dataclass
+class Block:
+    party: str  # vendor | customer | other
+    page: int
+    source: str
+    label: str | None
+    rows: list[list[LayoutWord]] = field(default_factory=list)
+    lines: list[TextLine] = field(default_factory=list)
+    confidence: float = LABELED_BLOCK_CONFIDENCE
+
+    def contains(self, line: TextLine) -> bool:
+        if not self.rows or line.page != self.page or line.source != self.source:
+            return False
+        words = [w for row in self.rows for w in row]
+        h = line.height
+        y0, y1 = min(w.y0 for w in words), max(w.y1 for w in words)
+        x0, x1 = min(w.x0 for w in words), max(w.x1 for w in words)
+        yc = (line.y0 + line.y1) / 2
+        return y0 - 0.5 * h <= yc <= y1 + 0.5 * h and any(x0 - h <= w.x0 <= x1 + h for w in line.words)
+
+
+def _row_text(row: list[LayoutWord]) -> str:
+    return " ".join(w.text for w in row).strip(" :")
+
+
+def _is_contact_text(text: str) -> bool:
+    return bool(EMAIL_RE.search(text) or _URL_RE.search(text)
+                or any(m.spec.field in (TAX_ID, PHONE, EMAIL) for m in match_labels(text)))
+
+
+def block_label(text: str):
+    """Return (party, regex match) if ``text`` starts with a block label."""
+    stripped = text.lstrip()
+    for party, regex in (("customer", CUSTOMER_BLOCK_RE), ("vendor", VENDOR_BLOCK_RE),
+                         ("other", OTHER_BLOCK_RE)):
+        m = regex.match(stripped)
+        if not m:
+            continue
+        core = len(m.group(0).rstrip(" :"))
+        # A longer field label at the same position wins ("Customer No:" is not a block).
+        if any(lm.start == 0 and lm.end > core for lm in match_labels(stripped)):
+            return None
+        return party, m
+    return None
+
+
+def _collect_block(party: str, line: TextLine, seg_index: int, label_end: int,
+                   ordered: list[TextLine], excluded: set[int], label: str | None) -> Block:
+    seg = line.segments[seg_index]
+    block = Block(party, line.page, line.source, label)
+    first_words = [w for w, (s, e) in zip(line.words, line.spans) if s >= label_end and e <= seg.end]
+    if first_words:
+        block.rows.append(first_words)
+    block.lines.append(line)
+    anchor_x, h = seg.x0, line.height
+    prev_y1 = line.y1
+    for other in ordered:
+        if other.y0 <= line.y0 + 0.5 * h:
+            continue
+        if other.id in excluded or other.y0 - prev_y1 > 1.8 * max(h, other.height):
+            break
+        aligned = [s for s in other.segments if abs(s.x0 - anchor_x) <= 1.5 * h]
+        if not aligned:
+            continue
+        seg_text = other.text[aligned[0].start:aligned[0].end]
+        if block_label(seg_text) or (starts_with_label(seg_text) and not _is_contact_text(seg_text)):
+            break
+        block.rows.append(aligned[0].words)
+        block.lines.append(other)
+        prev_y1 = other.y1
+        if len(block.rows) >= MAX_BLOCK_LINES:
+            break
+    return block
+
+
+def _vendor_from_header(lines: list[TextLine], blocks: list[Block], excluded: set[int]) -> Block | None:
+    if not lines:
+        return None
+    first_page = min(ln.page for ln in lines)
+    source = primary_source(lines, first_page)
+    page_lines = sorted((ln for ln in lines if ln.page == first_page and ln.source == source),
+                        key=lambda ln: ln.y0)
+    heights = sorted(w.height for ln in page_lines for w in ln.words)
+    if not heights:
+        return None
+    median_h = heights[len(heights) // 2]
+    best = None
+    for line in page_lines:
+        if line.id in excluded or line.y0 > 0.35 * line.page_height:
+            continue
+        if any(b.contains(line) for b in blocks):
+            continue
+        for seg in line.segments:
+            text = line.text[seg.start:seg.end]
+            if (sum(c.isalpha() for c in text) < 2 or "\ufffd" in text
+                    or TITLE_RE.fullmatch(text.strip())
+                    or starts_with_label(text) or block_label(text) or _is_contact_text(text)
+                    or find_dates(text) or find_amounts(text) or PHONE_RE.search(text)):
+                continue
+            size = sorted(w.height for w in seg.words)[len(seg.words) // 2]
+            key = (round(size, 1), -line.y0)
+            if best is None or key > best[0]:
+                best = (key, line, seg)
+    if best is None:
+        return None
+    (size, _), line, seg = best
+    block = _collect_block("vendor", line, line.segments.index(seg), seg.start, page_lines,
+                           excluded, label=None)
+    block.confidence = 0.65 if size >= 1.2 * median_h else 0.45
+    if LEGAL_SUFFIX_RE.search(line.text[seg.start:seg.end]):
+        block.confidence += 0.15
+    return block
+
+
+def find_blocks(lines: list[TextLine], excluded: set[int]) -> list[Block]:
+    """Locate the first vendor/customer block (labeled or inferred) plus 'other' blocks."""
+    ordered: dict[tuple[int, str], list[TextLine]] = {}
+    for line in lines:
+        ordered.setdefault((line.page, line.source), []).append(line)
+    for group in ordered.values():
+        group.sort(key=lambda ln: ln.y0)
+
+    found: dict[str, Block] = {}
+    others: list[Block] = []
+    for line in sorted(lines, key=lambda ln: (ln.page, ln.source != "native_pdf", ln.y0)):
+        if line.id in excluded:
+            continue
+        for index, seg in enumerate(line.segments):
+            seg_text = line.text[seg.start:seg.end]
+            match = block_label(seg_text)
+            if not match:
+                continue
+            party, m = match
+            offset = len(seg_text) - len(seg_text.lstrip())
+            block = _collect_block(party, line, index, seg.start + offset + m.end(),
+                                   ordered[(line.page, line.source)], excluded,
+                                   label=m.group(0).strip(" :"))
+            if party == "other":
+                others.append(block)
+            elif party not in found and block.rows:
+                found[party] = block
+    if "vendor" not in found:
+        inferred = _vendor_from_header(lines, list(found.values()) + others, excluded)
+        if inferred and inferred.rows:
+            found["vendor"] = inferred
+    return list(found.values()) + others
+
+
+def _block_candidates(block: Block) -> list[FieldCandidate]:
+    rows = [r for r in block.rows if _row_text(r)]
+    name_row = next((r for r in rows if not _is_contact_text(_row_text(r))), None)
+    if name_row is None:
+        return []
+    out = [FieldCandidate(field=f"{block.party}.name", raw_value=_row_text(name_row),
+                          confidence=round(block.confidence, 4),
+                          evidence=[evidence_from_words(name_row, label=block.label)])]
+    address_rows = [r for r in rows[rows.index(name_row) + 1:]
+                    if not _is_contact_text(_row_text(r)) and not PHONE_RE.fullmatch(_row_text(r))]
+    if address_rows:
+        out.append(FieldCandidate(
+            field=f"{block.party}.address", raw_value=", ".join(_row_text(r) for r in address_rows),
+            confidence=round(block.confidence * 0.9, 4),
+            evidence=[evidence_from_words(r, label=block.label) for r in address_rows]))
+    return out
+
+
+def party_candidates(lines: list[TextLine], blocks: list[Block],
+                     contacts: list[ContactMention]) -> list[FieldCandidate]:
+    parties = {b.party: b for b in blocks if b.party in ("vendor", "customer")}
+    others = [b for b in blocks if b.party == "other"]
+    emails = [(m.group(0), m.start(), line) for line in lines for m in EMAIL_RE.finditer(line.text)]
+    vendor = parties.get("vendor")
+    if vendor and vendor.label is None and vendor.rows:
+        name = re.sub(r"[^a-z0-9]", "", _row_text(vendor.rows[0]).lower())
+        for email, _, _ in emails:
+            domain = email.split("@")[-1].split(".")[0].lower()
+            if len(domain) >= 3 and domain in name:
+                vendor.confidence = min(0.85, vendor.confidence + 0.2)
+                break
+
+    candidates: list[FieldCandidate] = []
+    for block in parties.values():
+        candidates.extend(_block_candidates(block))
+
+    def owner(line: TextLine, label: str = "") -> tuple[str, float]:
+        for party, block in parties.items():
+            if block.contains(line):
+                return party, 1.0
+        if any(b.contains(line) for b in others):
+            return "", 0.0
+        if label and _CUSTOMER_HINT.search(label):
+            return "customer", 0.9
+        return "vendor", 0.7
+
+    best: dict[str, FieldCandidate] = {}
+
+    def offer(candidate: FieldCandidate) -> None:
+        current = best.get(candidate.field)
+        if current is None or candidate.confidence > current.confidence:
+            best[candidate.field] = candidate
+
+    for mention in contacts:
+        party, factor = owner(mention.line, mention.label)
+        if party:
+            path = f"{party}.{_KIND_TO_FIELD[mention.kind]}"
+            offer(mention.candidate.model_copy(update={
+                "field": path, "confidence": round(mention.candidate.confidence * factor, 4)}))
+    for email, start, line in emails:
+        party, factor = owner(line)
+        evidence = line.evidence(start, start + len(email)) if party else None
+        if evidence:
+            offer(FieldCandidate(field=f"{party}.email", raw_value=email,
+                                 confidence=round(0.8 * factor, 4), evidence=[evidence]))
+    for block in parties.values():
+        for row in block.rows:
+            text = " ".join(w.text for w in row)
+            m = PHONE_RE.search(text)
+            if (m and not find_dates(m.group(0)) and len(re.sub(r"\D", "", m.group(0))) >= 7
+                    and not any(lm.spec.field != PHONE for lm in match_labels(text))):
+                offer(FieldCandidate(field=f"{block.party}.phone", raw_value=m.group(0),
+                                     confidence=0.7,
+                                     evidence=[evidence_from_words(row, label=block.label)]))
+    return candidates + list(best.values())
