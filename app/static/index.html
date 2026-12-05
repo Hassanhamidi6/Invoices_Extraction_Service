@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Extraction – Test UI</title>
+<style>
+  :root { --bg: #f5f6f8; --card: #fff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
+          --accent: #2f5bd3; --ok: #1f8a4c; --warn: #a86400; --bad: #c0362c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  #apiInfo { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+          padding: 16px; margin-bottom: 16px; }
+  #drop { border: 2px dashed #c5cbd6; border-radius: 8px; padding: 24px; text-align: center; cursor: pointer; }
+  #drop.over { border-color: var(--accent); background: #eef2fd; }
+  #drop strong { color: var(--accent); }
+  #fileName { color: var(--muted); margin-top: 6px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row.top { margin-top: 12px; }
+  .spacer { flex: 1; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px;
+           font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.secondary { background: #e9ecf2; color: var(--text); }
+  button.tab { background: transparent; color: var(--muted); border-radius: 0; padding: 6px 2px;
+               border-bottom: 2px solid transparent; margin-right: 14px; }
+  button.tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  input[type=text] { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; width: 320px; }
+  #status { font-size: 13px; color: var(--muted); }
+  #status b.ok { color: var(--ok); } #status b.warn { color: var(--warn); } #status b.bad { color: var(--bad); }
+  .error { color: var(--bad); background: #fdeceb; padding: 10px 12px; border-radius: 6px; margin-bottom: 16px; }
+  pre { margin: 12px 0 0; background: #1d2330; color: #d8dce6; padding: 16px; border-radius: 6px;
+        overflow: auto; max-height: 75vh; font: 12.5px/1.5 Consolas, "Cascadia Mono", monospace; }
+  .k { color: #8fb8ff; } .s { color: #a6e3a1; } .n { color: #fab387; } .b { color: #f5c2e7; } .z { color: #7f849c; }
+  .spinner { width: 14px; height: 14px; border: 2px solid #c5cbd6; border-top-color: var(--accent);
+             border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Invoice Extraction – Test UI</h1>
+  <div id="apiInfo"></div>
+
+  <section class="card">
+    <div id="drop">
+      <div><strong>Click to choose</strong> or drag a PDF invoice here</div>
+      <div id="fileName">No file selected</div>
+    </div>
+    <input type="file" id="file" accept="application/pdf,.pdf" class="hidden">
+    <div class="row top">
+      <button id="extractBtn" disabled>Extract</button>
+      <span id="busy" class="hidden"><span class="spinner"></span> <span style="color:var(--muted)">Extracting…</span></span>
+      <span class="spacer"></span>
+      <input type="text" id="docId" placeholder="Load a saved result: doc_…">
+      <button class="secondary" id="loadBtn">Load</button>
+    </div>
+  </section>
+
+  <div id="error" class="error hidden"></div>
+
+  <section class="card hidden" id="output">
+    <div class="row">
+      <button class="tab active" data-view="clean">Invoice JSON</button>
+      <button class="tab" data-view="full">Full API response</button>
+      <span class="spacer"></span>
+      <button class="secondary" id="copyBtn">Copy</button>
+      <button class="secondary" id="downloadBtn">Download</button>
+    </div>
+    <div id="status" style="margin-top:10px"></div>
+    <pre id="json"></pre>
+  </section>
+</main>
+
+<script>
+// When the page is served by the API itself (http://localhost:8001/ui) use relative URLs.
+// When it is opened as a file or from another dev server, call the API on localhost:8001.
+// Override with ?api=http://host:port if the API runs elsewhere.
+const API_BASE = new URLSearchParams(location.search).get("api") ||
+  (location.protocol.startsWith("http") && location.pathname.replace(/\/$/, "").endsWith("/ui")
+    ? "" : "http://localhost:8001");
+const API = `${API_BASE}/api/v1/invoices`;
+const $ = (id) => document.getElementById(id);
+
+const NUMERIC = new Set(["subtotal", "discount_total", "tax_total", "tax_rate", "shipping_total",
+  "total_amount", "amount_paid", "amount_due", "quantity", "unit_price", "amount"]);
+let selectedFile = null, full = null, clean = null, view = "clean";
+
+// Field objects ({value, confidence, evidence, ...}) -> plain value; numeric strings -> numbers.
+function val(key, field) {
+  const v = field && typeof field === "object" && "value" in field ? field.value : field;
+  if (v == null) return null;
+  if (NUMERIC.has(key) && v !== "" && !isNaN(Number(v))) return Number(v);
+  return v;
+}
+function party(p = {}) {
+  return Object.fromEntries(["name", "address", "tax_id", "email", "phone"].map((k) => [k, val(k, p[k])]));
+}
+function msg(i) { return typeof i === "string" ? i : (i.message || i.code || JSON.stringify(i)); }
+
+function toClean(d) {
+  const inv = d.invoice || {};
+  const pick = (keys) => Object.fromEntries(keys.map((k) => [k, val(k, inv[k])]));
+  return {
+    document_id: d.document_id,
+    filename: d.filename,
+    status: d.status,
+    needs_review: !!d.review?.required,
+    review_reasons: (d.review?.reasons || []).map(msg),
+    overall_confidence: d.overall_confidence,
+    ...pick(["invoice_number", "purchase_order_number", "invoice_date", "due_date",
+             "payment_terms", "currency"]),
+    vendor: party(inv.vendor),
+    customer: party(inv.customer),
+    line_items: (inv.line_items || []).map((it) => ({
+      line_number: it.line_number,
+      ...Object.fromEntries(["description", "quantity", "unit_price", "tax_rate", "amount"]
+        .map((k) => [k, val(k, it[k])])),
+    })),
+    totals: pick(["subtotal", "discount_total", "tax_total", "tax_rate", "shipping_total",
+                  "total_amount", "amount_paid", "amount_due"]),
+    validation: { passed: !!d.validation?.passed, issues: (d.validation?.issues || []).map(msg) },
+  };
+}
+
+function esc(s) { return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+function highlight(json) {
+  return esc(json).replace(
+    /("(?:\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+    (m) => {
+      const cls = m.startsWith('"') ? (m.trimEnd().endsWith(":") ? "k" : "s")
+        : m === "true" || m === "false" ? "b" : m === "null" ? "z" : "n";
+      return `<span class="${cls}">${m}</span>`;
+    });
+}
+function currentJson() { return JSON.stringify(view === "clean" ? clean : full, null, 2); }
+function show() {
+  $("json").innerHTML = highlight(currentJson());
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
+}
+
+function render(d) {
+  full = d; clean = toClean(d);
+  $("error").classList.add("hidden");
+  $("output").classList.remove("hidden");
+  $("docId").value = d.document_id || "";
+  const review = clean.needs_review ? '<b class="warn">needs review</b>' : '<b class="ok">no review needed</b>';
+  const valid = clean.validation.passed ? '<b class="ok">validation passed</b>' : '<b class="bad">validation failed</b>';
+  $("status").innerHTML = `${clean.line_items.length} line items · ${valid} · ${review} · ` +
+    `confidence ${Number(d.overall_confidence || 0).toFixed(2)}`;
+  show();
+}
+
+function showError(m) { $("error").textContent = m; $("error").classList.remove("hidden"); }
+function networkMessage(e) {
+  return e instanceof TypeError
+    ? `Could not reach the API at ${API_BASE || location.origin} (${e.message}). Is the server running?`
+    : e.message;
+}
+function setBusy(b) {
+  $("busy").classList.toggle("hidden", !b);
+  $("extractBtn").disabled = b || !selectedFile;
+  $("loadBtn").disabled = b;
+}
+async function handle(resp) {
+  const text = await resp.text();
+  let data; try { data = JSON.parse(text); } catch { data = null; }
+  if (!resp.ok) {
+    const detail = data?.detail ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) : text;
+    throw new Error(`HTTP ${resp.status}: ${detail}`);
+  }
+  return data;
+}
+async function extract() {
+  if (!selectedFile) return;
+  setBusy(true);
+  const form = new FormData();
+  form.append("file", selectedFile);
+  try { render(await handle(await fetch(`${API}/extract`, { method: "POST", body: form }))); }
+  catch (e) { showError(networkMessage(e)); } finally { setBusy(false); }
+}
+async function load() {
+  const id = $("docId").value.trim();
+  if (!id) return;
+  setBusy(true);
+  try { render(await handle(await fetch(`${API}/${encodeURIComponent(id)}`))); }
+  catch (e) { showError(networkMessage(e)); } finally { setBusy(false); }
+}
+function pick(file) {
+  if (!file) return;
+  selectedFile = file;
+  $("fileName").textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+  $("extractBtn").disabled = false;
+}
+
+$("drop").onclick = () => $("file").click();
+$("file").onchange = (e) => pick(e.target.files[0]);
+$("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); pick(e.dataTransfer.files[0]); };
+$("extractBtn").onclick = extract;
+$("loadBtn").onclick = load;
+$("docId").onkeydown = (e) => { if (e.key === "Enter") load(); };
+document.querySelectorAll(".tab").forEach((t) => t.onclick = () => { view = t.dataset.view; show(); });
+$("copyBtn").onclick = async () => {
+  await navigator.clipboard.writeText(currentJson());
+  $("copyBtn").textContent = "Copied"; setTimeout(() => $("copyBtn").textContent = "Copy", 1200);
+};
+$("downloadBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([currentJson()], { type: "application/json" }));
+  a.download = `${full?.document_id || "invoice"}${view === "full" ? ".full" : ""}.json`;
+  a.click();
+};
+fetch(`${API_BASE}/`).then((r) => r.json()).then((i) =>
+  $("apiInfo").textContent = `${i.name} v${i.version} · schema ${i.invoice_schema_version}`)
+  .catch(() => showError(`Cannot reach the API at ${API_BASE || location.origin}. ` +
+    "Start it with: venv\\Scripts\\python -m uvicorn app.main:app --port 8001"));
+</script>
+</body>
+</html>

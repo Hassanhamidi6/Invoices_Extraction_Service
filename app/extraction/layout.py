@@ -7,6 +7,7 @@ one line because their coordinate spaces differ. On hybrid pages, OCR words that
 duplicate native text are suppressed by mapping pixels to PDF points with the
 render DPI.
 """
+import unicodedata
 from dataclasses import dataclass, field
 from statistics import median
 
@@ -24,6 +25,47 @@ _GLYPH_MAP = str.maketrans({"­": "-", "‐": "-", "‑": "-", "‒": "-",
 
 def normalize_glyphs(text: str) -> str:
     return text.translate(_GLYPH_MAP)
+
+
+# Archaic Greek letters, Greek numeral signs and Coptic letters: never used in running
+# Greek text, but typical when a PDF maps a non-Latin font (often Arabic) onto the Greek
+# block without a proper ToUnicode table.
+_SUSPECT_CODEPOINTS = frozenset(range(0x0370, 0x0386)) | frozenset(range(0x03CF, 0x0400))
+
+
+def clean_word(text: str) -> str:
+    """Return ``text`` with font-mapping garbage removed ("" if the word is garbage).
+
+    * Generic combining marks (U+0300–U+036F) that NFC could not compose onto a Latin
+      letter are dropped ("INVOICE͂" → "INVOICE").
+    * A word is garbage when it contains unassigned code points, archaic Greek/Coptic
+      letters, stray combining marks on a non-Latin base, or letters from two or more
+      non-Latin scripts. Genuine single-script words (Greek, Arabic, Cyrillic ...) are kept.
+    """
+    text = unicodedata.normalize("NFC", text)
+    out: list[str] = []
+    scripts: set[str] = set()
+    base_latin, suspect = True, False
+    for ch in text:
+        cp = ord(ch)
+        if 0x0300 <= cp <= 0x036F:
+            suspect |= not base_latin
+            continue
+        out.append(ch)
+        if cp < 0x80:
+            base_latin = True
+            continue
+        category = unicodedata.category(ch)
+        if category == "Cn" or cp in _SUSPECT_CODEPOINTS:
+            suspect = True
+        if category[0] in "LN":
+            script = unicodedata.name(ch, "?").split(" ")[0]
+            base_latin = script == "LATIN"
+            if not base_latin:
+                scripts.add(script)
+    if suspect or len(scripts) > 1:
+        return ""
+    return "".join(out)
 
 
 @dataclass
@@ -211,7 +253,7 @@ def build_lines(document: DocumentRepresentation, render_dpi: int | None = None)
     for page in document.pages:
         by_source: dict[str, list[LayoutWord]] = {}
         for w in page.words:
-            text = normalize_glyphs(w.text).strip()
+            text = clean_word(normalize_glyphs(w.text)).strip()
             if not text:
                 continue
             by_source.setdefault(w.extraction_method, []).append(LayoutWord(

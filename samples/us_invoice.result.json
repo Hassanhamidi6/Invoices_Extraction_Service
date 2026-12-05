@@ -1,0 +1,1189 @@
+{
+  "schema_version": "1.0.0",
+  "document_id": "doc_262eef667f6743f78eb08d51fddd9421",
+  "filename": "us_invoice.pdf",
+  "status": "completed",
+  "overall_confidence": 0.908,
+  "invoice": {
+    "invoice_number": {
+      "value": "INV-2024-0042",
+      "raw_value": "INV-2024-0042",
+      "confidence": 0.95,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 455.5399169921875,
+            "y0": 85.94999694824219,
+            "x1": 523.3298950195312,
+            "y1": 97.11000061035156
+          },
+          "coordinate_space": "pdf_points",
+          "text": "INV-2024-0042",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Invoice Number"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "purchase_order_number": {
+      "value": null,
+      "raw_value": null,
+      "confidence": 0.0,
+      "status": "missing",
+      "method": null,
+      "extractor": null,
+      "evidence": [],
+      "alternatives": [],
+      "issues": []
+    },
+    "invoice_date": {
+      "value": "2024-03-15",
+      "raw_value": "03/15/2024",
+      "confidence": 0.95,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 441.0899353027344,
+            "y0": 99.94999694824219,
+            "x1": 491.1098937988281,
+            "y1": 111.11000061035156
+          },
+          "coordinate_space": "pdf_points",
+          "text": "03/15/2024",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Invoice Date"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "due_date": {
+      "value": "2024-04-14",
+      "raw_value": "04/14/2024",
+      "confidence": 0.95,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 427.75994873046875,
+            "y0": 113.94999694824219,
+            "x1": 477.7799072265625,
+            "y1": 125.11000061035156
+          },
+          "coordinate_space": "pdf_points",
+          "text": "04/14/2024",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Due Date"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "payment_terms": {
+      "value": "Net 30",
+      "raw_value": "Net 30",
+      "confidence": 0.9,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 456.0699157714844,
+            "y0": 127.94999694824219,
+            "x1": 485.5098876953125,
+            "y1": 139.11000061035156
+          },
+          "coordinate_space": "pdf_points",
+          "text": "Net 30",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Payment Terms"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "currency": {
+      "value": "USD",
+      "raw_value": "USD",
+      "confidence": 0.9215,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 500.5126953125,
+            "y0": 348.95001220703125,
+            "x1": 544.9727172851562,
+            "y1": 360.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "$1,250.00",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Subtotal"
+        },
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 511.083984375,
+            "y0": 364.95001220703125,
+            "x1": 544.9840087890625,
+            "y1": 376.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "-$50.00",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Discount"
+        },
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 514.4140625,
+            "y0": 380.95001220703125,
+            "x1": 544.9840698242188,
+            "y1": 392.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "$96.00",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Sales Tax"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "vendor": {
+      "name": {
+        "value": "Northwind Digital LLC",
+        "raw_value": "Northwind Digital LLC",
+        "confidence": 0.85,
+        "status": "extracted",
+        "method": "rule",
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 43.709999084472656,
+              "x1": 223.97000122070312,
+              "y1": 63.79800033569336
+            },
+            "coordinate_space": "pdf_points",
+            "text": "Northwind Digital LLC",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": null
+          }
+        ],
+        "alternatives": [],
+        "issues": []
+      },
+      "address": {
+        "value": "1200 Market Street, Suite 400, San Francisco, CA 94103",
+        "raw_value": "1200 Market Street, Suite 400, San Francisco, CA 94103",
+        "confidence": 0.765,
+        "status": "extracted",
+        "method": "rule",
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 70.94999694824219,
+              "x1": 182.74000549316406,
+              "y1": 82.11000061035156
+            },
+            "coordinate_space": "pdf_points",
+            "text": "1200 Market Street, Suite 400",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": null
+          },
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 83.94999694824219,
+              "x1": 163.86997985839844,
+              "y1": 95.11000061035156
+            },
+            "coordinate_space": "pdf_points",
+            "text": "San Francisco, CA 94103",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": null
+          }
+        ],
+        "alternatives": [],
+        "issues": []
+      },
+      "tax_id": {
+        "value": "941234567",
+        "raw_value": "94-1234567",
+        "confidence": 0.9,
+        "status": "extracted",
+        "method": "rule",
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 84.95999145507812,
+              "y0": 109.94999694824219,
+              "x1": 138.32997131347656,
+              "y1": 121.11000061035156
+            },
+            "coordinate_space": "pdf_points",
+            "text": "94-1234567",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": "Tax ID"
+          }
+        ],
+        "alternatives": [],
+        "issues": []
+      },
+      "email": {
+        "value": "billing@northwinddigital.com",
+        "raw_value": "billing@northwinddigital.com",
+        "confidence": 0.8,
+        "status": "extracted",
+        "method": "rule",
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 96.94999694824219,
+              "x1": 176.8199920654297,
+              "y1": 108.11000061035156
+            },
+            "coordinate_space": "pdf_points",
+            "text": "billing@northwinddigital.com",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": null
+          }
+        ],
+        "alternatives": [],
+        "issues": []
+      },
+      "phone": {
+        "value": null,
+        "raw_value": null,
+        "confidence": 0.0,
+        "status": "missing",
+        "method": null,
+        "extractor": null,
+        "evidence": [],
+        "alternatives": [],
+        "issues": []
+      }
+    },
+    "customer": {
+      "name": {
+        "value": "Contoso Retail Inc.",
+        "raw_value": "Contoso Retail Inc.",
+        "confidence": 0.85,
+        "status": "extracted",
+        "method": "rule",
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 175.9499969482422,
+              "x1": 134.41998291015625,
+              "y1": 187.11000061035156
+            },
+            "coordinate_space": "pdf_points",
+            "text": "Contoso Retail Inc.",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": "Bill To"
+          }
+        ],
+        "alternatives": [],
+        "issues": []
+      },
+      "address": {
+        "value": "45 Lakeview Avenue, Chicago, IL 60601",
+        "raw_value": "45 Lakeview Avenue, Chicago, IL 60601",
+        "confidence": 0.765,
+        "status": "extracted",
+        "method": "rule",
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 188.9499969482422,
+              "x1": 142.239990234375,
+              "y1": 200.11000061035156
+            },
+            "coordinate_space": "pdf_points",
+            "text": "45 Lakeview Avenue",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": "Bill To"
+          },
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 201.9499969482422,
+              "x1": 131.11996459960938,
+              "y1": 213.11000061035156
+            },
+            "coordinate_space": "pdf_points",
+            "text": "Chicago, IL 60601",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": "Bill To"
+          }
+        ],
+        "alternatives": [],
+        "issues": []
+      },
+      "tax_id": {
+        "value": null,
+        "raw_value": null,
+        "confidence": 0.0,
+        "status": "missing",
+        "method": null,
+        "extractor": null,
+        "evidence": [],
+        "alternatives": [],
+        "issues": []
+      },
+      "email": {
+        "value": "ap@contoso-retail.com",
+        "raw_value": "ap@contoso-retail.com",
+        "confidence": 0.8,
+        "status": "extracted",
+        "method": "rule",
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 214.9499969482422,
+              "x1": 152.92999267578125,
+              "y1": 226.11000061035156
+            },
+            "coordinate_space": "pdf_points",
+            "text": "ap@contoso-retail.com",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": null
+          }
+        ],
+        "alternatives": [],
+        "issues": []
+      },
+      "phone": {
+        "value": null,
+        "raw_value": null,
+        "confidence": 0.0,
+        "status": "missing",
+        "method": null,
+        "extractor": null,
+        "evidence": [],
+        "alternatives": [],
+        "issues": []
+      }
+    },
+    "line_items": [
+      {
+        "line_number": 1,
+        "description": {
+          "value": "Website design services",
+          "raw_value": "Website design services",
+          "confidence": 0.92,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 50.0,
+                "y0": 281.4024963378906,
+                "x1": 152.38148498535156,
+                "y1": 292.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "Website design services",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "quantity": {
+          "value": "10",
+          "raw_value": "10",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 329.43310546875,
+                "y0": 281.4024963378906,
+                "x1": 339.99713134765625,
+                "y1": 292.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "10",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "unit_price": {
+          "value": "95.00",
+          "raw_value": "$95.00",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 410.943359375,
+                "y0": 281.4024963378906,
+                "x1": 439.98492431640625,
+                "y1": 292.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "$95.00",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "tax_rate": {
+          "value": null,
+          "raw_value": null,
+          "confidence": 0.0,
+          "status": "missing",
+          "method": null,
+          "extractor": null,
+          "evidence": [],
+          "alternatives": [],
+          "issues": []
+        },
+        "amount": {
+          "value": "950.00",
+          "raw_value": "$950.00",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 510.659912109375,
+                "y0": 281.4024963378906,
+                "x1": 544.9832763671875,
+                "y1": 292.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "$950.00",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "confidence": 0.92,
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 281.4024963378906,
+              "x1": 544.9832763671875,
+              "y1": 292.0044860839844
+            },
+            "coordinate_space": "pdf_points",
+            "text": "Website design services 10 $95.00 $950.00",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": null
+          }
+        ],
+        "issues": []
+      },
+      {
+        "line_number": 2,
+        "description": {
+          "value": "Hosting (annual plan)",
+          "raw_value": "Hosting (annual plan)",
+          "confidence": 0.92,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 50.0,
+                "y0": 297.4024963378906,
+                "x1": 140.25949096679688,
+                "y1": 308.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "Hosting (annual plan)",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "quantity": {
+          "value": "1",
+          "raw_value": "1",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 334.716552734375,
+                "y0": 297.4024963378906,
+                "x1": 339.9985656738281,
+                "y1": 308.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "1",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "unit_price": {
+          "value": "240.00",
+          "raw_value": "$240.00",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 405.659912109375,
+                "y0": 297.4024963378906,
+                "x1": 439.9834899902344,
+                "y1": 308.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "$240.00",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "tax_rate": {
+          "value": null,
+          "raw_value": null,
+          "confidence": 0.0,
+          "status": "missing",
+          "method": null,
+          "extractor": null,
+          "evidence": [],
+          "alternatives": [],
+          "issues": []
+        },
+        "amount": {
+          "value": "240.00",
+          "raw_value": "$240.00",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 510.659912109375,
+                "y0": 297.4024963378906,
+                "x1": 544.9832763671875,
+                "y1": 308.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "$240.00",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "confidence": 0.92,
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 297.4024963378906,
+              "x1": 544.9832763671875,
+              "y1": 308.0044860839844
+            },
+            "coordinate_space": "pdf_points",
+            "text": "Hosting (annual plan) 1 $240.00 $240.00",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": null
+          }
+        ],
+        "issues": []
+      },
+      {
+        "line_number": 3,
+        "description": {
+          "value": "Domain registration",
+          "raw_value": "Domain registration",
+          "confidence": 0.92,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 50.0,
+                "y0": 313.4024963378906,
+                "x1": 132.32699584960938,
+                "y1": 324.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "Domain registration",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "quantity": {
+          "value": "2",
+          "raw_value": "2",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 334.716552734375,
+                "y0": 313.4024963378906,
+                "x1": 339.9985656738281,
+                "y1": 324.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "2",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "unit_price": {
+          "value": "30.00",
+          "raw_value": "$30.00",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 410.943359375,
+                "y0": 313.4024963378906,
+                "x1": 439.98492431640625,
+                "y1": 324.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "$30.00",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "tax_rate": {
+          "value": null,
+          "raw_value": null,
+          "confidence": 0.0,
+          "status": "missing",
+          "method": null,
+          "extractor": null,
+          "evidence": [],
+          "alternatives": [],
+          "issues": []
+        },
+        "amount": {
+          "value": "60.00",
+          "raw_value": "$60.00",
+          "confidence": 0.955,
+          "status": "extracted",
+          "method": "rule",
+          "extractor": "rule_based@1.0.0",
+          "evidence": [
+            {
+              "page_number": 1,
+              "bbox": {
+                "x0": 515.943359375,
+                "y0": 313.4024963378906,
+                "x1": 544.9847412109375,
+                "y1": 324.0044860839844
+              },
+              "coordinate_space": "pdf_points",
+              "text": "$60.00",
+              "text_source": "native_pdf",
+              "ocr_confidence": null,
+              "label": null
+            }
+          ],
+          "alternatives": [],
+          "issues": []
+        },
+        "confidence": 0.92,
+        "extractor": "rule_based@1.0.0",
+        "evidence": [
+          {
+            "page_number": 1,
+            "bbox": {
+              "x0": 50.0,
+              "y0": 313.4024963378906,
+              "x1": 544.9847412109375,
+              "y1": 324.0044860839844
+            },
+            "coordinate_space": "pdf_points",
+            "text": "Domain registration 2 $30.00 $60.00",
+            "text_source": "native_pdf",
+            "ocr_confidence": null,
+            "label": null
+          }
+        ],
+        "issues": []
+      }
+    ],
+    "subtotal": {
+      "value": "1250.00",
+      "raw_value": "$1,250.00",
+      "confidence": 0.97,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 500.5126953125,
+            "y0": 348.95001220703125,
+            "x1": 544.9727172851562,
+            "y1": 360.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "$1,250.00",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Subtotal"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "discount_total": {
+      "value": "50.00",
+      "raw_value": "$50.00",
+      "confidence": 0.945,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 511.083984375,
+            "y0": 364.95001220703125,
+            "x1": 544.9840087890625,
+            "y1": 376.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "-$50.00",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Discount"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "tax_total": {
+      "value": "96.00",
+      "raw_value": "$96.00",
+      "confidence": 0.97,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 514.4140625,
+            "y0": 380.95001220703125,
+            "x1": 544.9840698242188,
+            "y1": 392.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "$96.00",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Sales Tax"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "tax_rate": {
+      "value": "8",
+      "raw_value": "(8%)",
+      "confidence": 0.92,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 427.1999816894531,
+            "y0": 380.95001220703125,
+            "x1": 448.3099670410156,
+            "y1": 392.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "(8%)",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Sales Tax"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "shipping_total": {
+      "value": "25.00",
+      "raw_value": "$25.00",
+      "confidence": 0.92,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 514.4140625,
+            "y0": 396.95001220703125,
+            "x1": 544.9840698242188,
+            "y1": 408.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "$25.00",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Shipping"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "total_amount": {
+      "value": "1321.00",
+      "raw_value": "$1,321.00",
+      "confidence": 0.87,
+      "status": "extracted",
+      "method": "rule",
+      "extractor": "rule_based@1.0.0",
+      "evidence": [
+        {
+          "page_number": 1,
+          "bbox": {
+            "x0": 500.5126953125,
+            "y0": 412.95001220703125,
+            "x1": 544.9727172851562,
+            "y1": 424.1099853515625
+          },
+          "coordinate_space": "pdf_points",
+          "text": "$1,321.00",
+          "text_source": "native_pdf",
+          "ocr_confidence": null,
+          "label": "Total"
+        }
+      ],
+      "alternatives": [],
+      "issues": []
+    },
+    "amount_paid": {
+      "value": null,
+      "raw_value": null,
+      "confidence": 0.0,
+      "status": "missing",
+      "method": null,
+      "extractor": null,
+      "evidence": [],
+      "alternatives": [],
+      "issues": []
+    },
+    "amount_due": {
+      "value": null,
+      "raw_value": null,
+      "confidence": 0.0,
+      "status": "missing",
+      "method": null,
+      "extractor": null,
+      "evidence": [],
+      "alternatives": [],
+      "issues": []
+    }
+  },
+  "validation": {
+    "passed": true,
+    "issues": [],
+    "checks": [
+      {
+        "code": "REQUIRED_FIELD",
+        "passed": true,
+        "fields": [
+          "invoice_number"
+        ]
+      },
+      {
+        "code": "REQUIRED_FIELD",
+        "passed": true,
+        "fields": [
+          "invoice_date"
+        ]
+      },
+      {
+        "code": "REQUIRED_FIELD",
+        "passed": true,
+        "fields": [
+          "total_amount"
+        ]
+      },
+      {
+        "code": "REQUIRED_FIELD",
+        "passed": true,
+        "fields": [
+          "vendor.name"
+        ]
+      },
+      {
+        "code": "LINE_ITEM_ARITHMETIC",
+        "passed": true,
+        "fields": [
+          "line_items[0].quantity",
+          "line_items[0].unit_price",
+          "line_items[0].amount"
+        ]
+      },
+      {
+        "code": "LINE_ITEM_ARITHMETIC",
+        "passed": true,
+        "fields": [
+          "line_items[1].quantity",
+          "line_items[1].unit_price",
+          "line_items[1].amount"
+        ]
+      },
+      {
+        "code": "LINE_ITEM_ARITHMETIC",
+        "passed": true,
+        "fields": [
+          "line_items[2].quantity",
+          "line_items[2].unit_price",
+          "line_items[2].amount"
+        ]
+      },
+      {
+        "code": "LINE_ITEMS_SUM",
+        "passed": true,
+        "fields": [
+          "line_items[0].amount",
+          "line_items[1].amount",
+          "line_items[2].amount",
+          "subtotal"
+        ]
+      },
+      {
+        "code": "TOTAL_RECONCILIATION",
+        "passed": true,
+        "fields": [
+          "subtotal",
+          "total_amount",
+          "discount_total",
+          "tax_total",
+          "shipping_total"
+        ]
+      },
+      {
+        "code": "TAX_RATE_CONSISTENCY",
+        "passed": true,
+        "fields": [
+          "tax_rate",
+          "tax_total",
+          "subtotal"
+        ]
+      },
+      {
+        "code": "INVOICE_DATE_NOT_FUTURE",
+        "passed": true,
+        "fields": [
+          "invoice_date"
+        ]
+      },
+      {
+        "code": "DUE_DATE_AFTER_INVOICE_DATE",
+        "passed": true,
+        "fields": [
+          "invoice_date",
+          "due_date"
+        ]
+      },
+      {
+        "code": "NON_NEGATIVE_TOTAL",
+        "passed": true,
+        "fields": [
+          "total_amount"
+        ]
+      },
+      {
+        "code": "LINE_ITEMS_PRESENT",
+        "passed": true,
+        "fields": [
+          "line_items"
+        ]
+      }
+    ]
+  },
+  "conflicts": [],
+  "review": {
+    "required": false,
+    "reasons": []
+  },
+  "provenance": {
+    "schema_version": "1.0.0",
+    "pipeline_version": "3.0.0",
+    "processed_at": "2026-12-05T09:09:06.775701Z",
+    "duration_ms": 23.35,
+    "source_type": "digital",
+    "page_count": 1,
+    "extractors": [
+      {
+        "extractor": "rule_based",
+        "version": "1.0.0",
+        "tier": 1,
+        "status": "succeeded",
+        "duration_ms": 18.49,
+        "field_candidates": 18,
+        "line_item_candidates": 3,
+        "warnings": [],
+        "error": null
+      }
+    ],
+    "format_hints": {
+      "decimal_separator": ".",
+      "date_order": "MDY",
+      "date_order_confidence": 0.95,
+      "evidence": {
+        "decimal_votes": {
+          ".": 11,
+          ",": 0
+        },
+        "date_votes": {
+          "DMY": 0.0,
+          "MDY": 2.0
+        }
+      }
+    },
+    "escalation": {
+      "recommended": false,
+      "reasons": [],
+      "tiers_executed": [
+        1
+      ],
+      "tiers_available": [
+        1
+      ]
+    }
+  },
+  "warnings": [],
+  "document": null
+}

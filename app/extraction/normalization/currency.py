@@ -60,6 +60,49 @@ def normalize_currency(raw: str | None) -> tuple[str | None, float]:
     return None, 0.0
 
 
+# Currency names as written in "amount in words" lines ("... SAUDI ARABIA RIYAL ONLY").
+# Ordered specific → generic; first match per position wins.
+_WORD_CURRENCIES: list[tuple[re.Pattern, str, float]] = [
+    (re.compile(p, re.IGNORECASE), code, conf) for p, code, conf in [
+        (r"saudi(?:\s+arabia(?:n)?)?\s+riyals?", "SAR", 0.9),
+        (r"qatar(?:i)?\s+riyals?", "QAR", 0.9),
+        (r"omani?\s+rials?", "OMR", 0.9),
+        (r"(?:uae|emirati?)\s+dirhams?", "AED", 0.9),
+        (r"moroccan\s+dirhams?", "MAD", 0.9),
+        (r"kuwait(?:i)?\s+dinars?", "KWD", 0.9),
+        (r"bahrain(?:i)?\s+dinars?", "BHD", 0.9),
+        (r"egyptian\s+pounds?", "EGP", 0.9),
+        (r"pakistan(?:i)?\s+rupees?", "PKR", 0.9),
+        (r"sri\s+lankan\s+rupees?", "LKR", 0.9),
+        (r"indian\s+rupees?", "INR", 0.9),
+        (r"(?:us|u\.s\.|united\s+states)\s+dollars?", "USD", 0.9),
+        (r"canadian\s+dollars?", "CAD", 0.9),
+        (r"australian\s+dollars?", "AUD", 0.9),
+        (r"pounds?\s+sterling|british\s+pounds?", "GBP", 0.9),
+        (r"euros?", "EUR", 0.8),
+        (r"swiss\s+francs?", "CHF", 0.9),
+        (r"ringgit", "MYR", 0.85),
+        (r"riyals?", "SAR", 0.7),
+        (r"dirhams?", "AED", 0.65),
+        (r"rupees?", "INR", 0.6),
+    ]
+]
+_WORD_BOUNDARY = r"(?<![A-Za-z]){}(?![A-Za-z])"
+
+
+def detect_currency_words(text: str) -> list[CurrencyMention]:
+    """Currency names spelled out in words, e.g. 'Saudi Riyal', 'Indian Rupees'."""
+    mentions: list[CurrencyMention] = []
+    taken: list[tuple[int, int]] = []
+    for pattern, code, conf in _WORD_CURRENCIES:
+        for m in re.finditer(_WORD_BOUNDARY.format(pattern.pattern), text, re.IGNORECASE):
+            if any(m.start() < e and m.end() > s for s, e in taken):
+                continue
+            taken.append((m.start(), m.end()))
+            mentions.append(CurrencyMention(code, conf, m.start(), m.end(), m.group(0)))
+    return sorted(mentions, key=lambda m: m.start)
+
+
 def detect_currencies(text: str) -> list[CurrencyMention]:
     mentions = []
     for match in _MENTION_RE.finditer(text):

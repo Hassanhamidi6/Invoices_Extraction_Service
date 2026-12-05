@@ -5,7 +5,7 @@ from app.extraction.base import (ExtractionContext, ExtractionTier, ExtractorOut
                                  FieldCandidate, FieldExtractor)
 from app.extraction.layout import build_lines
 from app.extraction.normalization.amounts import parse_amount
-from app.extraction.normalization.currency import detect_currencies
+from app.extraction.normalization.currency import detect_currencies, detect_currency_words
 from app.extraction.rules.labeled import extract_labeled_fields
 from app.extraction.rules.parties import find_blocks, party_candidates
 from app.extraction.rules.tables import extract_line_items
@@ -64,6 +64,16 @@ class RuleBasedExtractor(FieldExtractor):
             return out
         if has_explicit:
             return []
+        # Currency spelled out in words ("... IN SAUDI ARABIA RIYAL ONLY").
+        for line in lines:
+            for mention in detect_currency_words(line.text):
+                ev = line.evidence(mention.start, mention.end)
+                if ev:
+                    out.append(FieldCandidate(field="currency", raw_value=mention.code,
+                                              confidence=round(0.85 * mention.confidence, 4),
+                                              evidence=[ev], notes=["currency written in words"]))
+        if out:
+            return [max(out, key=lambda c: c.confidence)]
         # Weak fallback: standalone ISO code mentions anywhere in the text.
         for line in lines:
             for mention in detect_currencies(line.text):

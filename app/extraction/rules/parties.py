@@ -26,6 +26,12 @@ LABELED_BLOCK_CONFIDENCE = 0.85
 _CUSTOMER_HINT = re.compile(r"customer|client|buyer|your|kunde|ihre|cliente|acheteur|klant", re.IGNORECASE)
 _URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 _KIND_TO_FIELD = {TAX_ID: "tax_id", PHONE: "phone", EMAIL: "email"}
+_ADDRESS_FIELD_RE = re.compile(r"(?:address|addr\.?|street|city|state|country|location|region|zip|"
+                               r"postal\s*code)\s*:(?=\s|$)", re.IGNORECASE)
+_SIGNATURE_FOR_RE = re.compile(r"for\s*:?\s+(.+)$", re.IGNORECASE)
+_SIGNATORY_RE = re.compile(r"authori[sz]ed\s+signator(?:y|ies)|authori[sz]ed\s+signature", re.IGNORECASE)
+SIGNATURE_BOOST = 0.15
+SIGNATURE_ONLY_CONFIDENCE = 0.6
 
 
 @dataclass
@@ -82,14 +88,20 @@ def _collect_block(party: str, line: TextLine, seg_index: int, label_end: int,
     if first_words:
         block.rows.append(first_words)
     block.lines.append(line)
-    anchor_x, h = seg.x0, line.height
+    anchor_x, anchor_x1, h = seg.x0, seg.x1, line.height
+    # An unlabeled letterhead is often right-aligned or centred rather than left-aligned.
+    flexible = label is None
+    anchor_c = (seg.x0 + seg.x1) / 2
     prev_y1 = line.y1
     for other in ordered:
         if other.y0 <= line.y0 + 0.5 * h:
             continue
         if other.id in excluded or other.y0 - prev_y1 > 1.8 * max(h, other.height):
             break
-        aligned = [s for s in other.segments if abs(s.x0 - anchor_x) <= 1.5 * h]
+        aligned = [s for s in other.segments
+                   if abs(s.x0 - anchor_x) <= 1.5 * h
+                   or (flexible and (abs(s.x1 - anchor_x1) <= 1.5 * h
+                                     or abs((s.x0 + s.x1) / 2 - anchor_c) <= 1.5 * h))]
         if not aligned:
             continue
         seg_text = other.text[aligned[0].start:aligned[0].end]
@@ -184,14 +196,50 @@ def _block_candidates(block: Block) -> list[FieldCandidate]:
     out = [FieldCandidate(field=f"{block.party}.name", raw_value=_row_text(name_row),
                           confidence=round(block.confidence, 4),
                           evidence=[evidence_from_words(name_row, label=block.label)])]
-    address_rows = [r for r in rows[rows.index(name_row) + 1:]
-                    if not _is_contact_text(_row_text(r)) and not PHONE_RE.fullmatch(_row_text(r))]
+    address_rows = []
+    for row in rows[rows.index(name_row) + 1:]:
+        text = _row_text(row)
+        if _is_contact_text(text) or PHONE_RE.fullmatch(text):
+            continue
+        # "Address : ..." / "Country : ..." rows: keep only the value part.
+        m = _ADDRESS_FIELD_RE.match(" ".join(w.text for w in row))
+        if m:
+            consumed = len(m.group(0).split())
+            row = row[consumed:] if consumed < len(row) else []
+            if not _row_text(row):
+                continue
+        address_rows.append(row)
     if address_rows:
         out.append(FieldCandidate(
             field=f"{block.party}.address", raw_value=", ".join(_row_text(r) for r in address_rows),
             confidence=round(block.confidence * 0.9, 4),
             evidence=[evidence_from_words(r, label=block.label) for r in address_rows]))
     return out
+
+
+def _signature_vendor(lines: list[TextLine]) -> tuple[str, TextLine, list[LayoutWord]] | None:
+    """'For ACME Trading LLC' just above 'Authorised Signatory' names the issuer."""
+    ordered = sorted(lines, key=lambda ln: (ln.page, ln.y0))
+    for index, line in enumerate(ordered):
+        for seg in line.segments:
+            m = _SIGNATURE_FOR_RE.match(line.text[seg.start:seg.end])
+            if not m:
+                continue
+            nearby = ordered[index:index + 4]
+            if not any(_SIGNATORY_RE.search(ln.text) for ln in nearby):
+                continue
+            words = [w for w, (s, e) in zip(line.words, line.spans)
+                     if s >= seg.start + m.start(1) and e <= seg.end]
+            name = " ".join(w.text for w in words).strip(" :,.")
+            if sum(c.isalpha() for c in name) >= 2:
+                return name, line, words
+    return None
+
+
+def _same_name(a: str, b: str) -> bool:
+    norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())  # noqa: E731
+    a, b = norm(a), norm(b)
+    return bool(a) and bool(b) and (a == b or (min(len(a), len(b)) >= 4 and (a in b or b in a)))
 
 
 def party_candidates(lines: list[TextLine], blocks: list[Block],
@@ -208,9 +256,24 @@ def party_candidates(lines: list[TextLine], blocks: list[Block],
                 vendor.confidence = min(0.85, vendor.confidence + 0.2)
                 break
 
+    signature = _signature_vendor(lines)
+    if vendor and vendor.rows and signature:
+        if _same_name(_row_text(vendor.rows[0]), signature[0]):
+            vendor.confidence = min(0.9, vendor.confidence + SIGNATURE_BOOST)
+        elif vendor.label is None and vendor.confidence < SIGNATURE_ONLY_CONFIDENCE:
+            # A weak letterhead guess that disagrees with the signature line is dropped.
+            parties.pop("vendor")
+            vendor = None
+
     candidates: list[FieldCandidate] = []
     for block in parties.values():
         candidates.extend(_block_candidates(block))
+    if signature and not vendor:
+        name, _, words = signature
+        candidates.append(FieldCandidate(
+            field="vendor.name", raw_value=name, confidence=SIGNATURE_ONLY_CONFIDENCE,
+            evidence=[evidence_from_words(words, label="for … Authorised Signatory")],
+            notes=["issuer taken from signature line"]))
 
     def owner(line: TextLine, label: str = "") -> tuple[str, float]:
         for party, block in parties.items():

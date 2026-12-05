@@ -69,13 +69,19 @@ def _assign(words: list[LayoutWord], columns: list[Column], height: float) -> di
     cells: dict[str, list[LayoutWord]] = {}
     desc = next((c for c in columns if c.kind == "description"), None)
     first_numeric = min((c.x0 for c in columns if c.kind in NUMERIC_COLUMNS), default=None)
+    # Description headers are often centred over a wide column, so description text can
+    # start far left of the header word. Everything between the columns left of the
+    # description (e.g. "SR", "Item #") and the first numeric column is description.
+    desc_left = max((c.x1 for c in columns if desc and c is not desc and c.x1 <= desc.x0),
+                    default=None)
     for word in words:
         overlaps = [(min(word.x1, c.x1) - max(word.x0, c.x0), c) for c in columns]
         best_overlap, best = max(overlaps, key=lambda o: o[0])
         if best_overlap > 0:
             target = best.kind
         elif desc and first_numeric is not None and word.x1 <= first_numeric - 0.3 * height \
-                and word.x0 >= desc.x0 - 2 * height:
+                and (word.x0 >= desc.x0 - 2 * height
+                     or (desc_left is not None and word.x0 > desc_left)):
             target = "description"
         else:
             target = min(columns, key=lambda c: max(c.x0 - word.x1, word.x0 - c.x1, 0)).kind

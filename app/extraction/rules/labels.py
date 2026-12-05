@@ -55,6 +55,7 @@ _add(_specs("invoice_number", FieldKind.IDENTIFIER, [
     (r"factuur\s*-?\s*(?:nummer|nr\.?)|n[úu]mero\s*(?:da\s*)?fatura|fatura\s*n[°º.]?", 0.95),
     (r"receipt\s*(?:no|number|#)\.?|quittungs\s*-?\s*(?:nummer|nr)\.?", 0.85),
     (r"document\s*(?:no|number)\.?|beleg\s*-?\s*nr\.?", 0.6),
+    (r"invoice(?=\s*:)", 0.9),  # "Invoice: SNV-123" / "Invoice:" with the number below
     (r"invoice|rechnung|facture|factura|fattura|factuur|fatura", 0.6),
 ]))
 _add(_specs("purchase_order_number", FieldKind.IDENTIFIER, [
@@ -67,7 +68,8 @@ _add(_specs("invoice_date", FieldKind.DATE, [
     (r"rechnungsdatum|ausstellungsdatum|date\s*(?:de\s*(?:la\s*)?)?facture|date\s*d['’]?[ée]mission", 0.95),
     (r"fecha\s*(?:de\s*)?(?:la\s*)?factura|fecha\s*de\s*emisi[óo]n|data\s*(?:della\s*)?fattura|data\s*(?:di\s*)?emissione", 0.95),
     (r"factuurdatum|data\s*(?:da\s*)?fatura|data\s*de\s*emiss[ãa]o", 0.95),
-    (r"date|dated|datum|fecha|data", 0.8),
+    (r"dated", 0.9),
+    (r"date|datum|fecha|data", 0.8),
 ]))
 _add(_specs("due_date", FieldKind.DATE, [
     (r"due\s*date|payment\s*due(?:\s*date)?|due\s*(?:by|on)|pay(?:able)?\s*by|date\s*due", 0.95),
@@ -80,13 +82,14 @@ _add(_specs("payment_terms", FieldKind.TEXT, [
     (r"payment\s*terms|terms\s*of\s*payment|zahlungsbedingungen|zahlungsziel", 0.9),
     (r"conditions\s*de\s*(?:paiement|r[èe]glement)|condiciones\s*de\s*pago|termini\s*di\s*pagamento", 0.9),
     (r"condizioni\s*di\s*pagamento|betalingsvoorwaarden|betalingstermijn|condi[çc][õo]es\s*de\s*pagamento", 0.9),
+    (r"mode\s*of\s*payment|payment\s*(?:mode|method)|method\s*of\s*payment", 0.85),
     (r"terms", 0.6),
 ]))
 _add(_specs("currency", FieldKind.CURRENCY, [
     (r"currency|w[äa]hrung|devise|moneda|valuta|moeda", 0.9),
 ]))
 _add(_specs("subtotal", FieldKind.AMOUNT, [
-    (r"sub\s*-?\s*total|net\s*(?:amount|total)|total\s*net|taxable\s*amount", 0.95),
+    (r"sub\s*-?\s*total|net\s*(?:amount|total)|total\s*net|(?:total\s*)?taxable\s*(?:amount|value)", 0.95),
     (r"total\s*(?:excl\.?|excluding|before\s*tax|ex\.?\s*(?:vat|tax|gst))(?:\s*(?:vat|tax|gst))?", 0.95),
     (r"amount\s*(?:before|excl\.?|excluding)\s*(?:tax|vat)", 0.95),
     (r"zwischensumme|netto\s*-?\s*(?:betrag|summe)|summe\s*netto|gesamt\s*netto|nettobetrag|warenwert", 0.95),
@@ -140,7 +143,8 @@ _add(_specs(PHONE, FieldKind.PHONE, [
 ]))
 _add(_specs(EMAIL, FieldKind.EMAIL, [(r"e\s*-?\s*mail|courriel|correo(?:\s*electr[óo]nico)?", 0.85)]))
 _add(_specs(IGNORE, None, [
-    (r"(?:order|delivery|ship(?:ping|ment)?|service|supply|print)\s*date|date\s*of\s*(?:supply|service|delivery|order)", 0),
+    (r"(?:order|delivery|ship(?:ping|ment)?|service|supply|print(?:ed|ing)?)\s*(?:date|on)"
+     r"|date\s*of\s*(?:supply|service|delivery|order|printing)", 0),
     (r"leistungsdatum|liefer(?:ung)?s?\s*-?\s*datum|bestelldatum|date\s*de\s*livraison|fecha\s*de\s*entrega|data\s*(?:di\s*)?consegna|leverdatum", 0),
     (r"(?:customer|client|account|acct)\s*(?:no|number|id|#)\.?|kunden\s*-?\s*(?:nummer|nr)\.?|n[°º]\s*client|klantnummer", 0),
     (r"(?:sales\s*)?order\s*(?:no|number|#)\.?|reference|ref\.?|page|seite|iban|bic|swift|sort\s*code|routing\s*(?:no|number)", 0),
@@ -149,17 +153,20 @@ _add(_specs(IGNORE, None, [
     # Column/page totals rows inside tables are not the grand total.
     (r"totals|page\s*total|carried\s*forward|brought\s*forward|[üu]bertrag|report|a\s*reporter", 0),
     (r"continued(?:\s*on)?(?:\s*page)?|fortsetzung|suite\s*page", 0),
+    (r"terms\s*of\s*(?:delivery|sale|trade|shipment)|delivery\s*terms|incoterms?", 0),
     (r"p\.?\s*o\.?\s*box|postfach|bo[iî]te\s*postale|period|zeitraum|tax\s*invoice|qty|quantity|unit\s*price|rate", 0),
 ]))
 
 # --- Block labels (parties) ---------------------------------------------------------
+# "Supplier's Ref" / "Customer's Seal and Signature" are not party blocks.
+_NOT_POSSESSIVE = r"(?!['’]s\b)"
 CUSTOMER_BLOCK_RE = re.compile(_PREFIX + r"(?:bill(?:ed)?\s*to|invoice(?:d)?\s*to|sold\s*to|customer|client|buyer|purchaser|recipient"
                                r"|rechnungs\s*-?\s*(?:empf[äa]nger|adresse)|kunde|empf[äa]nger|factur[ée]\s*[àa]|destinataire"
-                               r"|facturar\s*a|cliente|destinatario|klant|factuuradres|comprador)" + _SUFFIX + r"\s*:?",
+                               r"|facturar\s*a|cliente|destinatario|klant|factuuradres|comprador)" + _SUFFIX + _NOT_POSSESSIVE + r"\s*:?",
                                re.IGNORECASE)
 VENDOR_BLOCK_RE = re.compile(_PREFIX + r"(?:bill\s*from|from|vendor|supplier|seller|sold\s*by|remit\s*(?:payments?\s*)?to|pay\s*to|payee|issued\s*by"
                              r"|lieferant|verk[äa]ufer|absender|rechnungssteller|fournisseur|vendeur|[ée]metteur|proveedor"
-                             r"|vendedor|emisor|fornitore|venditore|leverancier|verkoper|fornecedor|emitente)" + _SUFFIX + r"\s*:?",
+                             r"|vendedor|emisor|fornitore|venditore|leverancier|verkoper|fornecedor|emitente)" + _SUFFIX + _NOT_POSSESSIVE + r"\s*:?",
                              re.IGNORECASE)
 OTHER_BLOCK_RE = re.compile(_PREFIX + r"(?:ship\s*to|deliver\s*to|delivery\s*address|lieferadresse|lieferanschrift|livr[ée]\s*[àa]"
                             r"|enviar\s*a|bank\s*details|payment\s*details|bankverbindung|notes?)" + _SUFFIX + r"\s*:?",
@@ -174,6 +181,7 @@ LEGAL_SUFFIX_RE = re.compile(r"(?<![\w])(?:inc|llc|ltd|limited|gmbh|ag|kg|ug|sar
 COLUMN_PATTERNS: list[tuple[str, re.Pattern]] = [
     (col, _compile(p)) for col, p in [
         ("skip", r"sku|item\s*(?:no|#|code)\.?|code|art\.?\s*-?\s*nr\.?|pos\.?|no\.|#|ref\.?|upc|ean|gtin"
+                 r"|s\.?\s*no\.?|sr\.?(?:\s*no\.?)?|sl\.?\s*no\.?|serial(?:\s*no\.?)?"
                  r"|unit|uom|u/m|pack|pk|b\.?\s*o\.?|weight|ean\s*code"),
         ("unit_price", r"unit\s*(?:price|cost)|price\s*per\s*unit|einzelpreis|e\s*-?\s*preis|st[üu]ckpreis|prix\s*unitaire"
                        r"|p\.?\s*u\.?|precio\s*unitario|prezzo\s*unitario|stukprijs|pre[çc]o\s*unit[áa]rio|valor\s*unit[áa]rio"
