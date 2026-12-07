@@ -9,7 +9,7 @@ render DPI.
 """
 import unicodedata
 from bisect import bisect_left
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from statistics import median
 
 from app.schemas.document import BoundingBox, DocumentRepresentation
@@ -450,3 +450,43 @@ def primary_source(lines: list[TextLine], page: int) -> str | None:
 
 #: Public alias: rebuild a line (text, spans, segments) from an arbitrary word list.
 build_line = _build_line
+
+
+#: First halves of party labels that forms often print stacked ("BILL" over "TO").
+_STACKED_LABEL_HEADS = {"bill", "billed", "ship", "shipped", "sold", "deliver", "invoice", "invoiced",
+                        "remit", "pay"}
+
+
+def join_stacked_labels(lines: list[TextLine]) -> list[TextLine]:
+    """Join two-line labels such as "BILL" / "TO" or "SHIP" / "TO" (one word directly
+    above the other) into one word "BILL TO" on the upper line."""
+    by_id = {ln.id: ln for ln in lines}
+    changed: dict[int, list[LayoutWord]] = {}
+    for line in lines:
+        for word in changed.get(line.id, line.words):
+            if word.text.lower().rstrip(":") not in _STACKED_LABEL_HEADS:
+                continue
+            h = word.height
+            for below in lines:
+                if below.page != line.page or below.id == line.id \
+                        or not 0 <= below.y0 - word.y1 + 0.3 * h <= 1.2 * h:
+                    continue
+                below_words = changed.get(below.id, below.words)
+                to = next((w for w in below_words if w.text.lower().rstrip(":") == "to"
+                           and abs(w.x0 - word.x0) <= 1.5 * h), None)
+                if to is None:
+                    continue
+                upper = changed.setdefault(line.id, list(line.words))
+                upper[upper.index(word)] = replace(word, text=f"{word.text} {to.text}",
+                                                   x1=max(word.x1, to.x1))
+                changed[below.id] = [w for w in below_words if w is not to]
+                break
+    if not changed:
+        return lines
+    out = []
+    for line in lines:
+        if line.id not in changed:
+            out.append(line)
+        elif changed[line.id]:
+            out.append(_build_line(line.id, changed[line.id], by_id[line.id].page_height))
+    return out

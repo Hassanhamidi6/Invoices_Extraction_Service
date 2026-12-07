@@ -3,7 +3,7 @@ from collections import defaultdict
 
 from app.extraction.base import (ExtractionContext, ExtractionTier, ExtractorOutput,
                                  FieldCandidate, FieldExtractor)
-from app.extraction.layout import build_lines
+from app.extraction.layout import build_lines, join_stacked_labels
 from app.extraction.normalization.amounts import parse_amount
 from app.extraction.normalization.currency import detect_currencies, detect_currency_words
 from app.extraction.normalization.hints import US_ADDRESS_RE
@@ -20,7 +20,7 @@ class RuleBasedExtractor(FieldExtractor):
     tier = ExtractionTier.NATIVE_RULES
 
     def extract(self, context: ExtractionContext) -> ExtractorOutput:
-        lines = build_lines(context.document, render_dpi=context.render_dpi)
+        lines = join_stacked_labels(build_lines(context.document, render_dpi=context.render_dpi))
         if not lines:
             return ExtractorOutput(warnings=["NO_TEXT: document contains no extractable text."])
         hints = context.hints
@@ -31,7 +31,7 @@ class RuleBasedExtractor(FieldExtractor):
         fields += party_candidates(lines, blocks, contacts)
         fields = filter_bank_candidates(fields, lines)
         fields += unlabeled_iban_candidates(lines, fields)
-        fields += self._currency_candidates(fields, items, lines, hints)
+        fields += self._currency_candidates(fields, items, lines, hints, table_ids)
         warnings = []
         if not items:
             warnings.append("NO_LINE_ITEMS: no line-item table was recognized.")
@@ -41,7 +41,7 @@ class RuleBasedExtractor(FieldExtractor):
                       **table_meta})
 
     @staticmethod
-    def _currency_candidates(fields, items, lines, hints) -> list[FieldCandidate]:
+    def _currency_candidates(fields, items, lines, hints, table_ids=frozenset()) -> list[FieldCandidate]:
         """Vote on currency from symbols/codes attached to extracted amounts."""
         has_explicit = any(c.field == "currency" for c in fields)
         votes: dict[str, list] = defaultdict(list)
@@ -78,8 +78,11 @@ class RuleBasedExtractor(FieldExtractor):
                                               evidence=[ev], notes=["currency written in words"]))
         if out:
             return [max(out, key=lambda c: c.confidence)]
-        # Weak fallback: standalone ISO code mentions anywhere in the text.
+        # Weak fallback: standalone ISO code mentions outside the line-item table (item
+        # descriptions such as "RUB BATH MAT" or "CAD DRAWINGS" are not currencies).
         for line in lines:
+            if line.id in table_ids:
+                continue
             for mention in detect_currencies(line.text):
                 if mention.raw.isalpha():
                     ev = line.evidence(mention.start, mention.end)

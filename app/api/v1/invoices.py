@@ -2,6 +2,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.v1.uploads import accept_pdf_upload
 from app.config import get_settings
@@ -29,8 +30,11 @@ async def extract_invoice(
     document_id, filename, saved_path = await accept_pdf_upload(
         file, settings.upload_dir, settings.max_file_size_bytes)
     try:
-        return service.extract_from_pdf(saved_path, document_id=document_id, filename=filename,
-                                        include_document=include_document)
+        # OCR takes seconds per page: run it off the event loop so the server keeps
+        # answering other requests (UI, /health, other uploads) meanwhile.
+        return await run_in_threadpool(
+            service.extract_from_pdf, saved_path, document_id=document_id, filename=filename,
+            include_document=include_document)
     except PDFValidationError as exc:
         saved_path.unlink(missing_ok=True)
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -8,7 +8,7 @@
    that are arithmetically consistent (qty × price = amount).
 """
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from app.extraction.base import CellCandidate, LineItemCandidate
@@ -26,6 +26,7 @@ NUMERIC_COLUMNS = ("quantity", "unit_price", "amount", "tax_rate")
 _PAGE_BREAK_RE = re.compile(r"^(?:continued|page|seite|fortsetzung|suite|carried|brought|[üu]bertrag)",
                             re.IGNORECASE)
 _SUMMARY_FIELDS = set(AMOUNT_FIELDS)
+_NUMBER_RE = re.compile(r"[-+(]?[$€£]?\d[\d,.']*%?\)?")
 
 
 @dataclass
@@ -54,25 +55,85 @@ def _header_coverage(text: str) -> float:
     return sum(e - s for _, s, e in _header_matches(text)) / chars if chars else 0.0
 
 
+#: A word of a stacked header fragment ("NUMBER", "CTN.", "Disc%"): letters, no digits.
+_HEADER_WORD_RE = re.compile(r"[^\W\d_][^\W\d_.%#/&()'-]*[.%#:]?|[#%]")
+
+
+def _overlap(a: LayoutWord, b: LayoutWord) -> bool:
+    return min(a.x1, b.x1) > max(a.x0, b.x0)
+
+
 def _merge_split_header(line: TextLine, page_lines: list[TextLine]) -> tuple[TextLine, set[int]]:
-    """Join a header row printed or photographed across adjacent lines
-    ("Qty  Unit  Description" / "Amount" / "Unit Price" a few pixels lower).
-    Only lines made entirely of column vocabulary are merged."""
-    if _header_coverage(line.text) < 0.6:
+    """Join a header row printed or photographed across adjacent lines.
+
+    * Offset header words ("Qty  Description" / "Amount" / "Unit Price" a few pixels
+      lower) become part of the same row.
+    * Stacked header words ("Net" over "Amount"; "NUMBER" / "OF CTNS" / "SHIPPED")
+      become one column title ("Net Amount", "NUMBER OF CTNS SHIPPED").
+
+    Only adjacent lines made of column-title words (no digits) are merged."""
+    if _header_coverage(line.text) < 0.5:
         return line, set()
     parts = [line]
-    bottom = line.y1
-    for other in sorted(page_lines, key=lambda ln: ln.y0):
-        if other.id == line.id or other.y0 < line.y0 or other.y0 > bottom + 0.6 * line.height:
-            continue
-        if _header_coverage(other.text) >= 0.9 and not any(
-                min(w.x1, o.x1) > max(w.x0, o.x0) for p in parts for w in p.words for o in other.words):
-            parts.append(other)
-            bottom = max(bottom, other.y1)
+    top, bottom = line.y0, line.y1
+    reach = 0.6 * line.height
+    candidates = sorted(page_lines, key=lambda ln: abs(ln.y0 - line.y0))
+    changed = True
+    while changed:
+        changed = False
+        for other in candidates:
+            if other in parts or other.y1 < top - reach or other.y0 > bottom + reach:
+                continue
+            if not other.words or len(other.words) > 12:
+                continue
+            words = [w for p in parts for w in p.words]
+            stacked = (all(_HEADER_WORD_RE.fullmatch(o.text) for o in other.words)
+                       and all(any(_overlap(o, w) for w in words) for o in other.words)
+                       and _header_coverage(other.text) > 0)
+            beside = (other.y0 >= line.y0 and _header_coverage(other.text) >= 0.9
+                      and not any(_overlap(o, w) for w in words for o in other.words))
+            if stacked or beside:
+                parts.append(other)
+                top, bottom = min(top, other.y0), max(bottom, other.y1)
+                changed = True
     if len(parts) == 1:
         return line, set()
-    words = sorted((w for p in parts for w in p.words), key=lambda w: w.x0)
-    return build_line(line.id, words, line.page_height), {p.id for p in parts[1:]}
+    return build_line(line.id, _stack_columns(parts), line.page_height), {
+        p.id for p in parts if p.id != line.id}
+
+
+def _stack_columns(parts: list[TextLine]) -> list[LayoutWord]:
+    """Union header words from different lines that overlap horizontally into one word,
+    read top to bottom ("NUMBER" + "OF" + "CTNS" + "SHIPPED")."""
+    entries = [(row, w) for row, p in enumerate(sorted(parts, key=lambda p: p.y0)) for w in p.words]
+    group = list(range(len(entries)))
+
+    def find(i: int) -> int:
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+
+    for i, (ri, wi) in enumerate(entries):
+        for j in range(i + 1, len(entries)):
+            rj, wj = entries[j]
+            if ri != rj and _overlap(wi, wj):
+                group[find(i)] = find(j)
+    clusters: dict[int, list[tuple[int, LayoutWord]]] = {}
+    for i, entry in enumerate(entries):
+        clusters.setdefault(find(i), []).append(entry)
+    words = []
+    for members in clusters.values():
+        members.sort(key=lambda e: (e[0], e[1].x0))
+        ws = [w for _, w in members]
+        if len(ws) == 1:
+            words.append(ws[0])
+            continue
+        main = max(ws, key=lambda w: w.x1 - w.x0)
+        words.append(replace(main, text=" ".join(w.text for w in ws),
+                             x0=min(w.x0 for w in ws), x1=max(w.x1 for w in ws),
+                             y0=min(w.y0 for w in ws), y1=max(w.y1 for w in ws)))
+    return sorted(words, key=lambda w: w.x0)
 
 
 def _header_columns(line: TextLine) -> list[Column] | None:
@@ -116,8 +177,15 @@ def _assign(words: list[LayoutWord], columns: list[Column], height: float) -> di
     for word in words:
         overlaps = [(min(word.x1, c.x1) - max(word.x0, c.x0), c) for c in columns]
         best_overlap, best = max(overlaps, key=lambda o: o[0])
+        nearest_gap, nearest = min(((max(c.x0 - word.x1, word.x0 - c.x1, 0), c) for c in columns),
+                                   key=lambda o: o[0])
         if best_overlap > 0:
             target = best.kind
+        elif desc and nearest is not desc and nearest.x0 >= desc.x1 \
+                and nearest_gap <= height and _NUMBER_RE.fullmatch(word.text):
+            # A right-aligned number just past its header ("1" under "NUMBER OF CTNS")
+            # belongs to that column, not to the description.
+            target = nearest.kind
         elif desc and first_numeric is not None and word.x1 <= first_numeric - 0.3 * height \
                 and (word.x0 >= desc.x0 - 2 * height
                      or (desc_left is not None and word.x0 > desc_left)):

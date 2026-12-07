@@ -1,6 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from app.config import get_settings
 from app.document.pdf_validator import PDFValidationError
 from app.services.processing_service import ProcessingError, process_document
@@ -19,8 +20,8 @@ async def process_document_endpoint(file: UploadFile = File(...)):
     saved_path = settings.upload_dir / f"{document_id}.pdf"
     await save_upload(file, saved_path, settings.max_file_size_bytes)
     try:
-        result = process_document(saved_path, document_id=document_id,
-                                  filename=filename, settings=settings)
+        result = await run_in_threadpool(process_document, saved_path, document_id=document_id,
+                                         filename=filename, settings=settings)
         return result.model_dump(mode="json")
     except PDFValidationError as exc:
         saved_path.unlink(missing_ok=True)

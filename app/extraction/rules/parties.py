@@ -170,7 +170,7 @@ def _vendor_from_header(lines: list[TextLine], blocks: list[Block], excluded: se
                            excluded, label=None, last_seg_index=last)
     block.confidence = 0.65 if size >= 1.2 * median_h else 0.45
     if LEGAL_SUFFIX_RE.search(line.text[seg.start:line.segments[last].end]):
-        block.confidence += 0.15
+        block.confidence += 0.2  # large letterhead + legal form ("... CORP.") is strong evidence
     return block
 
 
@@ -194,7 +194,17 @@ def find_blocks(lines: list[TextLine], excluded: set[int]) -> list[Block]:
                 continue
             party, m = match
             offset = len(seg_text) - len(seg_text.lstrip())
-            block = _collect_block(party, line, index, seg.start + offset + m.end(),
+            label_end = seg.start + offset + m.end()
+            value_index = index
+            if not seg_text[offset + m.end():].strip() and index + 1 < len(line.segments):
+                # Label alone in its segment with the value beside it, in its own column
+                # ("BILL TO      JERSEY PLAZA LLC" / "12 ARLINGTON AVE" below the value).
+                nxt = line.segments[index + 1]
+                nxt_text = line.text[nxt.start:nxt.end]
+                if not block_label(nxt_text) and not starts_with_label(nxt_text) \
+                        and sum(c.isalpha() for c in nxt_text) >= 2:
+                    value_index, label_end = index + 1, nxt.start
+            block = _collect_block(party, line, value_index, label_end,
                                    ordered[(line.page, line.source)], excluded,
                                    label=m.group(0).strip(" :"))
             if party == "other":

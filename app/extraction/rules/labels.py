@@ -95,7 +95,7 @@ _add(_specs("shipping_total", FieldKind.AMOUNT, [
 ]))
 _add(_specs("total_amount", FieldKind.AMOUNT, [
     (r"total\s*invoice\s*amount|invoice\s*amount|order\s*total|total\s*order\s*amount", 0.9),
-    (r"grand\s*total|invoice\s*total|total\s*amount|total\s*(?:incl\.?|including|inc\.?)\s*(?:vat|tax|gst)|total\s*payable", 0.95),
+    (r"grand\s*total|invoice\s*total|total\s*invoice|total\s*amount|total\s*(?:incl\.?|including|inc\.?)\s*(?:vat|tax|gst)|total\s*payable", 0.95),
     (r"total", 0.75),
 ]))
 _add(_specs("amount_due", FieldKind.AMOUNT, [
@@ -150,10 +150,14 @@ _add(_specs(IGNORE, None, [
 # --- Block labels (parties) ---------------------------------------------------------
 # "Supplier's Ref" / "Customer's Seal and Signature" are not party blocks.
 _NOT_POSSESSIVE = r"(?!['’]s\b)"
+# "Vendor No. L2307" / "Customer No. JER13" / "Client ID" are identifiers, not party blocks.
+_NOT_IDENTIFIER = r"(?![ \t]*(?:no|nr|num|number|#|id|code|ref|account|acct)(?![^\W\d_]))"
 CUSTOMER_BLOCK_RE = re.compile(_PREFIX + r"(?:bill(?:ed)?\s*to|invoice(?:d)?\s*to|sold\s*to|customer|client|buyer|purchaser"
-                               r"|recipient)" + _SUFFIX + _NOT_POSSESSIVE + r"\s*:?", re.IGNORECASE)
+                               r"|recipient)" + _SUFFIX + _NOT_POSSESSIVE + _NOT_IDENTIFIER + r"\s*:?",
+                               re.IGNORECASE)
 VENDOR_BLOCK_RE = re.compile(_PREFIX + r"(?:bill\s*from|from|vendor|supplier|seller|sold\s*by|remit\s*(?:payments?\s*)?to"
-                             r"|pay\s*to|payee|issued\s*by)" + _SUFFIX + _NOT_POSSESSIVE + r"\s*:?", re.IGNORECASE)
+                             r"|pay\s*to|payee|issued\s*by)" + _SUFFIX + _NOT_POSSESSIVE + _NOT_IDENTIFIER
+                             + r"\s*:?", re.IGNORECASE)
 OTHER_BLOCK_RE = re.compile(_PREFIX + r"(?:ship\s*to|deliver\s*to|delivery\s*address|bank\s*details|payment\s*details|notes?)"
                             + _SUFFIX + r"\s*:?", re.IGNORECASE)
 TITLE_RE = re.compile(_PREFIX + r"(?:tax\s*)?(?:invoice|bill|receipt)" + _SUFFIX, re.IGNORECASE)
@@ -167,11 +171,17 @@ COLUMN_PATTERNS: list[tuple[str, re.Pattern]] = [
     (col, _compile(p)) for col, p in [
         ("skip", r"sku|item\s*(?:no|#|code)\.?|code|no\.|#|ref\.?|upc|ean|gtin"
                  r"|s\.?\s*no\.?|sr\.?(?:\s*no\.?)?|sl\.?\s*no\.?|serial(?:\s*no\.?)?"
-                 r"|unit|uom|u/m|pack|pk|b\.?\s*o\.?|weight|ean\s*code"),
+                 r"|unit|uom|u/m|pack|pk|b\.?\s*o\.?|weight|ean\s*code"
+                 # Discount columns; carton counts and pack sizes ("Number of Ctns Shipped",
+                 # "Dozen per Ctn.") are not the billed quantity.
+                 r"|disc\.?\s*%|discount(?:\s*%)?"
+                 r"|(?:number|no\.?)\s*of\s*(?:(?:ctns?|cartons?|cases|boxes|pkgs?|packages)(?:\s*shipped)?|shipped)"
+                 r"|(?:dozen|doz|pcs|units|qty)\s*per\s*(?:ctns?|cartons?|cases?|box(?:es)?|packs?|pkgs?)\.?"),
         ("unit_price", r"unit\s*(?:price|cost)|price\s*per\s*unit|price|rate"),
         ("tax_rate", r"(?:tax|vat|gst)\s*(?:%|rate)|tax|vat|gst"),
         ("amount", r"line\s*total|net\s*amount|ext(?:ended)?\.?\s*(?:price|amount)|extension|amount|total"),
-        ("quantity", r"qty|quantity|units|hours|hrs\.?|pcs"),
-        ("description", r"item\s*description|description|items?|products?(?:\s*name)?|services?|details|particulars|article"),
+        ("quantity", r"(?:total\s*)?(?:dozen|doz|qty|quantity|units|pcs)\s*(?:shipped|ordered|delivered)"
+                     r"|shipped|qty|quantity|units|hours|hrs\.?|pcs"),
+        ("description", r"item\s*description|description(?:\s*of\s*(?:goods|services|items|work))?|goods|items?|products?(?:\s*name)?|services?|details|particulars|article"),
     ]
 ]
